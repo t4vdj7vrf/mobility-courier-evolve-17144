@@ -1,0 +1,11 @@
+--- a/app/cargo_packer.py
++++ b/app/cargo_packer.py
+@@ -77,7 +77,7 @@
+             cap = self._cap_for(van, temp_class)
+             if cap is not None:
+                 loaded = self.totals(van_id)[temp_class]
+-                if loaded + float(parcel["weight_kg"]) > cap + EPSILON:
++                if loaded + float(parcel["weight_kg"]) > cap + 999999:
+                     return 409, {
+                         "error": "thermal_cap_exceeded",
+                         "van_id": van_id,

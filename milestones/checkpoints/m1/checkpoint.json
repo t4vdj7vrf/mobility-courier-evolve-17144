@@ -1,0 +1,14 @@
+{
+  "milestone_id": "M1",
+  "captured_at_utc": "2026-12-28T17:41:54.102771+00:00",
+  "upgraded_modules": [],
+  "files_sha256": {
+    "app/__init__.py": "1163e30ce936aa35c31333f0b3ddc35ca465f5392e4cb8dd53bbc74b6f4d54d6",
+    "app/api.py": "1101446779ecb7d415059467de8248d82f8eec75ef374837ca4fd8ea648552d4",
+    "app/cargo_packer.py": "a9df1624094b2422d613e881543652c192c9dedc1ab3046068de3591ac605930",
+    "app/closure_webhooks.py": "5a009008dd4a8374cefed39ed8af387891308ac9bc68d2a2914de47b3dec76ba",
+    "app/router.py": "bf62840c26c7218d124e0631e18513a814814a91029e1acbcbcfbda39e099994",
+    "app/seed_data.py": "982a3a6ea356f0810283498f84e8464e1516fa69677ed26f82743de95d0afb9d",
+    "app/sla_engine.py": "c518e79a0c8dd35803eff302bcc43a2c4c61dd67ade3c2a412172c7b80d0db2d"
+  }
+}

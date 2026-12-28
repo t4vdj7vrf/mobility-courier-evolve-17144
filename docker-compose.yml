@@ -1,0 +1,52 @@
+# Two container topology: the solve service and Postgres 16.
+# The solve service mounts nothing from the host. In particular the
+# tests, solution, milestones checkpoints, and audit directories are
+# absent from its filesystem, which is the anti-cheat boundary. The
+# optional verify profile is the only service that can see tests, and
+# it mounts them read only.
+services:
+  solve:
+    build: .
+    environment:
+      PYTHONPATH: /workspace/environment
+      DATABASE_URL: postgresql://courier@db:5432/courier
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - courier-net
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 1g
+    cpus: 1.5
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: courier
+      POSTGRES_DB: courier
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - ./environment/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U courier -d courier"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - courier-net
+    mem_limit: 512m
+    cpus: 0.5
+  verify:
+    build: .
+    profiles: ["verify"]
+    volumes:
+      - ./tests:/workspace/tests:ro
+      - ./audit:/workspace/audit:ro
+    working_dir: /workspace
+    command: ["python3", "-m", "unittest", "discover", "-s", "tests"]
+    networks:
+      - courier-net
+networks:
+  courier-net:
+    internal: true

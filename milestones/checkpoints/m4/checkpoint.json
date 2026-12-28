@@ -1,0 +1,18 @@
+{
+  "milestone_id": "M4",
+  "captured_at_utc": "2026-12-28T17:41:54.114145+00:00",
+  "upgraded_modules": [
+    "sla_engine.py",
+    "cargo_packer.py",
+    "closure_webhooks.py"
+  ],
+  "files_sha256": {
+    "app/__init__.py": "1163e30ce936aa35c31333f0b3ddc35ca465f5392e4cb8dd53bbc74b6f4d54d6",
+    "app/api.py": "1101446779ecb7d415059467de8248d82f8eec75ef374837ca4fd8ea648552d4",
+    "app/cargo_packer.py": "3ce61b51a7b960ed86010ffc97a702ff53a50042c105d63228094257ff22c596",
+    "app/closure_webhooks.py": "bcddaff5e68b1d1c9c5329c04d7410d1bd59c43a42ad5870b7fb846c58b82f03",
+    "app/router.py": "bf62840c26c7218d124e0631e18513a814814a91029e1acbcbcfbda39e099994",
+    "app/seed_data.py": "982a3a6ea356f0810283498f84e8464e1516fa69677ed26f82743de95d0afb9d",
+    "app/sla_engine.py": "a43944964826614193ed235117a4beb113f78ba42941f46d49540ee6ff68f3f4"
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "dag_acyclic": true,
+  "milestones": [
+    "M1",
+    "M2",
+    "M3",
+    "M4"
+  ],
+  "trace_entries": 4,
+  "results": [
+    {
+      "milestone_id": "M1",
+      "checkpoint": "milestones/checkpoints/m1",
+      "hashes_match": true,
+      "replay_classes": [
+        "TestRound1Manifest"
+      ],
+      "replay_passed": true,
+      "replay_seconds": 0.097,
+      "wall_seconds": 0.098
+    },
+    {
+      "milestone_id": "M2",
+      "checkpoint": "milestones/checkpoints/m2",
+      "hashes_match": true,
+      "replay_classes": [
+        "TestRound1Manifest",
+        "TestRound2Sla"
+      ],
+      "replay_passed": true,
+      "replay_seconds": 0.116,
+      "wall_seconds": 0.117
+    },
+    {
+      "milestone_id": "M3",
+      "checkpoint": "milestones/checkpoints/m3",
+      "hashes_match": true,
+      "replay_classes": [
+        "TestRound1Manifest",
+        "TestRound2Sla",
+        "TestRound3ThermalCaps"
+      ],
+      "replay_passed": true,
+      "replay_seconds": 0.098,
+      "wall_seconds": 0.098
+    },
+    {
+      "milestone_id": "M4",
+      "checkpoint": "milestones/checkpoints/m4",
+      "hashes_match": true,
+      "replay_classes": [
+        "TestRound1Manifest",
+        "TestRound2Sla",
+        "TestRound3ThermalCaps",
+        "TestRound4Closures"
+      ],
+      "replay_passed": true,
+      "replay_seconds": 0.113,
+      "wall_seconds": 0.114
+    }
+  ],
+  "all_passed": true
+}

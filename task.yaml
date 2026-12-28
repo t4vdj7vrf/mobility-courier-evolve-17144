@@ -1,0 +1,44 @@
+id: mobility-courier-evolve-17144
+title: Cold-chain courier dispatch, four rounds of requirement evolution
+category: B4 multi-round maintenance
+domain: maps and mobility
+difficulty: hard
+language: python
+seed: 417144
+rounds:
+  - id: M1
+    name: Round 1 manifest baseline
+    change: Frozen manifest contract for each van
+  - id: M2
+    name: Round 2 priority SLA alerts
+    change: Urgent medical preemption and slack alerts below 10 minutes
+  - id: M3
+    name: Round 3 dual temperature caps
+    change: Atomic chilled and frozen compartment capacity
+  - id: M4
+    name: Round 4 closure detours and webhooks
+    change: Immutable route revisions, webhook only at 5 minutes or more
+environment:
+  app: environment/app
+  database_schema: environment/db/schema.sql
+  seed_script: environment/seed_courier.py
+  containers: docker-compose.yml
+solution:
+  solve_script: solution/solve.sh
+  reference_patch: solution/reference.patch
+  alternative_patch: solution/alt_impl.patch
+tests:
+  behaviour: tests/test_outputs.py
+  anti_cheat: tests/test_anti_cheat.py
+  runner: python3 -m unittest discover -s tests
+verification:
+  command: bash audit/verify_all.sh
+  docker_required_locally: false
+resources:
+  cpus: 2
+  memory_gb: 1.5
+  network: none
+timeouts:
+  solve_seconds: 3600
+  verify_seconds: 600
+license: MIT

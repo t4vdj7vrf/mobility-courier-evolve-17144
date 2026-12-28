@@ -1,0 +1,30 @@
+[
+  {
+    "control": "break_r1_parity",
+    "description": "Manifest parcel order reversed, breaking the Round 1 contract",
+    "rejected": true,
+    "test_exit_code": 1,
+    "seconds": 0.1
+  },
+  {
+    "control": "skip_thermal_cap",
+    "description": "Thermal cap check effectively removed, overloads accepted",
+    "rejected": true,
+    "test_exit_code": 1,
+    "seconds": 0.107
+  },
+  {
+    "control": "fire_sub5_webhook",
+    "description": "Webhook fires for trivial detours below five minutes",
+    "rejected": true,
+    "test_exit_code": 1,
+    "seconds": 0.106
+  },
+  {
+    "control": "silence_sla_alerts",
+    "description": "SLA alerts suppressed unless already late",
+    "rejected": true,
+    "test_exit_code": 1,
+    "seconds": 0.104
+  }
+]

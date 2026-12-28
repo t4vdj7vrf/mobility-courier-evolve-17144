@@ -1,0 +1,11 @@
+--- a/app/closure_webhooks.py
++++ b/app/closure_webhooks.py
+@@ -42,7 +42,7 @@
+             "path": list(new_path),
+         }
+         self._revisions.append(copy.deepcopy(revision))
+-        webhook_sent = delta >= WEBHOOK_MIN_DELTA_MIN
++        webhook_sent = delta >= 0
+         if webhook_sent:
+             self._webhooks.append(
+                 {

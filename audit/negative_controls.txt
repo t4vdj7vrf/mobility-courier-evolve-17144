@@ -1,0 +1,5 @@
+break_r1_parity: REJECTED in 0.10s. Manifest parcel order reversed, breaking the Round 1 contract
+skip_thermal_cap: REJECTED in 0.11s. Thermal cap check effectively removed, overloads accepted
+fire_sub5_webhook: REJECTED in 0.11s. Webhook fires for trivial detours below five minutes
+silence_sla_alerts: REJECTED in 0.10s. SLA alerts suppressed unless already late
+negative controls rejected: 4/4

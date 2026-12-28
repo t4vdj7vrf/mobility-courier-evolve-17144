@@ -1,0 +1,3 @@
+compliance scan over 86 files
+secret or personal data hits: 0
+result: CLEAN

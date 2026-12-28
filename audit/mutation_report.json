@@ -1,0 +1,248 @@
+{
+  "mutants_total": 30,
+  "mutants_killed": 30,
+  "kill_rate_percent": 100.0,
+  "wall_seconds": 4.577,
+  "results": [
+    {
+      "mutant": "M01",
+      "file": "app/sla_engine.py",
+      "description": "alert threshold lowered to zero",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.109
+    },
+    {
+      "mutant": "M02",
+      "file": "app/sla_engine.py",
+      "description": "alert threshold raised to twenty",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.103
+    },
+    {
+      "mutant": "M03",
+      "file": "app/sla_engine.py",
+      "description": "strict slack boundary made inclusive",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.107
+    },
+    {
+      "mutant": "M04",
+      "file": "app/sla_engine.py",
+      "description": "urgent deadline order reversed",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.105
+    },
+    {
+      "mutant": "M05",
+      "file": "app/sla_engine.py",
+      "description": "preemption inverted",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.104
+    },
+    {
+      "mutant": "M06",
+      "file": "app/sla_engine.py",
+      "description": "alerts moved to economy parcels",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.103
+    },
+    {
+      "mutant": "M07",
+      "file": "app/sla_engine.py",
+      "description": "slack sign flipped",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.121
+    },
+    {
+      "mutant": "M08",
+      "file": "app/sla_engine.py",
+      "description": "alert kind renamed",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.102
+    },
+    {
+      "mutant": "M09",
+      "file": "app/sla_engine.py",
+      "description": "leg travel time ignored in ETAs",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.105
+    },
+    {
+      "mutant": "M10",
+      "file": "app/cargo_packer.py",
+      "description": "exactly at cap rejected",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.105
+    },
+    {
+      "mutant": "M11",
+      "file": "app/cargo_packer.py",
+      "description": "cap effectively removed",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.107
+    },
+    {
+      "mutant": "M12",
+      "file": "app/cargo_packer.py",
+      "description": "chilled checked against frozen cap",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.107
+    },
+    {
+      "mutant": "M13",
+      "file": "app/cargo_packer.py",
+      "description": "frozen checked against chilled cap",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.1
+    },
+    {
+      "mutant": "M14",
+      "file": "app/cargo_packer.py",
+      "description": "idempotent replay removed",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.111
+    },
+    {
+      "mutant": "M15",
+      "file": "app/cargo_packer.py",
+      "description": "cap conflict reported as success",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.103
+    },
+    {
+      "mutant": "M16",
+      "file": "app/cargo_packer.py",
+      "description": "incoming weight ignored",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.102
+    },
+    {
+      "mutant": "M17",
+      "file": "app/cargo_packer.py",
+      "description": "all weight booked as ambient",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.103
+    },
+    {
+      "mutant": "M18",
+      "file": "app/closure_webhooks.py",
+      "description": "five minute boundary made exclusive",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.104
+    },
+    {
+      "mutant": "M19",
+      "file": "app/closure_webhooks.py",
+      "description": "webhook threshold lowered to zero",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.102
+    },
+    {
+      "mutant": "M20",
+      "file": "app/closure_webhooks.py",
+      "description": "webhook threshold raised to ten",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.124
+    },
+    {
+      "mutant": "M21",
+      "file": "app/closure_webhooks.py",
+      "description": "webhook always sent",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.107
+    },
+    {
+      "mutant": "M22",
+      "file": "app/closure_webhooks.py",
+      "description": "route revision not stored",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.103
+    },
+    {
+      "mutant": "M23",
+      "file": "app/closure_webhooks.py",
+      "description": "closure idempotency removed",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.108
+    },
+    {
+      "mutant": "M24",
+      "file": "app/closure_webhooks.py",
+      "description": "eta delta sign flipped",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.108
+    },
+    {
+      "mutant": "M25",
+      "file": "app/closure_webhooks.py",
+      "description": "revision ids collide",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.1
+    },
+    {
+      "mutant": "M26",
+      "file": "app/closure_webhooks.py",
+      "description": "stored revisions exposed mutably",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.101
+    },
+    {
+      "mutant": "M27",
+      "file": "app/api.py",
+      "description": "manifest order reversed",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.102
+    },
+    {
+      "mutant": "M28",
+      "file": "app/api.py",
+      "description": "manifest key renamed",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.101
+    },
+    {
+      "mutant": "M29",
+      "file": "app/router.py",
+      "description": "blocked edge ignored by router",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.14
+    },
+    {
+      "mutant": "M30",
+      "file": "app/api.py",
+      "description": "alert deduplication removed",
+      "killed": true,
+      "test_exit_code": 1,
+      "seconds": 0.103
+    }
+  ]
+}

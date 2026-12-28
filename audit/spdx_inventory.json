@@ -1,0 +1,55 @@
+{
+  "components": [
+    {
+      "name": "python",
+      "version": "3.12",
+      "spdx": "PSF-2.0",
+      "source": "base image"
+    },
+    {
+      "name": "postgres",
+      "version": "16-alpine",
+      "spdx": "PostgreSQL",
+      "source": "compose service"
+    },
+    {
+      "name": "fastapi",
+      "version": "0.115.6",
+      "spdx": "MIT",
+      "source": "requirements.txt"
+    },
+    {
+      "name": "uvicorn",
+      "version": "0.32.1",
+      "spdx": "BSD-3-Clause",
+      "source": "requirements.txt"
+    },
+    {
+      "name": "pydantic",
+      "version": "2.10.3",
+      "spdx": "MIT",
+      "source": "requirements.txt"
+    },
+    {
+      "name": "pyyaml",
+      "version": "6.0.2",
+      "spdx": "MIT",
+      "source": "requirements.txt"
+    },
+    {
+      "name": "pytest",
+      "version": "8.3.4",
+      "spdx": "MIT",
+      "source": "requirements.txt"
+    },
+    {
+      "name": "ruff",
+      "version": "0.8.4",
+      "spdx": "MIT",
+      "source": "requirements.txt"
+    }
+  ],
+  "copyleft_count": 0,
+  "problems": [],
+  "core_dependency_note": "application core uses the standard library only"
+}

@@ -1,0 +1,142 @@
+baseline (nop) exit code: 1
+seconds: 0.105
+...F..FFF..FFF.FFFFFF.EF
+======================================================================
+ERROR: test_revisions_are_immutable_from_outside (tests.test_outputs.TestRound4Closures.test_revisions_are_immutable_from_outside)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/work/mobility_courier_evolve_17144/tests/test_outputs.py", line 342, in test_revisions_are_immutable_from_outside
+    revs["revisions"][0]["path"].append("tampered")
+    ~~~~~~~~~~~~~~~~~^^^
+IndexError: list index out of range
+
+======================================================================
+FAIL: test_alert_when_urgent_slack_below_ten (tests.test_outputs.TestRound2Sla.test_alert_when_urgent_slack_below_ten)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/work/mobility_courier_evolve_17144/tests/test_outputs.py", line 150, in test_alert_when_urgent_slack_below_ten
+    self.assertEqual(len(body["alerts"]), 1)
+AssertionError: 0 != 1
+
+======================================================================
+FAIL: test_replan_does_not_duplicate_alerts (tests.test_outputs.TestRound2Sla.test_replan_does_not_duplicate_alerts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/work/mobility_courier_evolve_17144/tests/test_outputs.py", line 181, in test_replan_does_not_duplicate_alerts
+    self.assertEqual(len(stored["alerts"]), 1)
+AssertionError: 0 != 1
+
+======================================================================
+FAIL: test_urgent_medical_preempts_economy (tests.test_outputs.TestRound2Sla.test_urgent_medical_preempts_economy)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/work/mobility_courier_evolve_17144/tests/test_outputs.py", line 129, in test_urgent_medical_preempts_economy
+    self.assertEqual(body["order"], ["med-1", "eco-1", "eco-2"])
+AssertionError: Lists differ: ['eco-1', 'med-1', 'eco-2'] != ['med-1', 'eco-1', 'eco-2']
+
+First differing element 0:
+'eco-1'
+'med-1'
+
+- ['eco-1', 'med-1', 'eco-2']
++ ['med-1', 'eco-1', 'eco-2']
+
+======================================================================
+FAIL: test_urgent_parcels_run_earliest_deadline_first (tests.test_outputs.TestRound2Sla.test_urgent_parcels_run_earliest_deadline_first)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/work/mobility_courier_evolve_17144/tests/test_outputs.py", line 139, in test_urgent_parcels_run_earliest_deadline_first
+    self.assertEqual(body["order"], ["med-early", "med-late"])
+AssertionError: Lists differ: ['med-late', 'med-early'] != ['med-early', 'med-late']
+
+First differing element 0:
+'med-late'
+'med-early'
+
+- ['med-late', 'med-early']
++ ['med-early', 'med-late']
+
+======================================================================
+FAIL: test_chilled_cap_rejects_overload (tests.test_outputs.TestRound3ThermalCaps.test_chilled_cap_rejects_overload)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/work/mobility_courier_evolve_17144/tests/test_outputs.py", line 192, in test_chilled_cap_rejects_overload
+    self.assertEqual(status, 409)
+AssertionError: 201 != 409
+
+======================================================================
+FAIL: test_compartment_caps_are_not_swapped (tests.test_outputs.TestRound3ThermalCaps.test_compartment_caps_are_not_swapped)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/work/mobility_courier_evolve_17144/tests/test_outputs.py", line 222, in test_compartment_caps_are_not_swapped
+    self.assertEqual(status, 409)
+AssertionError: 201 != 409
+
+======================================================================
+FAIL: test_duplicate_assignment_is_idempotent (tests.test_outputs.TestRound3ThermalCaps.test_duplicate_assignment_is_idempotent)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/work/mobility_courier_evolve_17144/tests/test_outputs.py", line 275, in test_duplicate_assignment_is_idempotent
+    self.assertEqual(body["parcel_count"], 1)
+AssertionError: 2 != 1
+
+======================================================================
+FAIL: test_frozen_cap_is_independent_of_chilled (tests.test_outputs.TestRound3ThermalCaps.test_frozen_cap_is_independent_of_chilled)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/work/mobility_courier_evolve_17144/tests/test_outputs.py", line 215, in test_frozen_cap_is_independent_of_chilled
+    self.assertEqual(status, 409)
+AssertionError: 201 != 409
+
+======================================================================
+FAIL: test_sixteen_parallel_assignments_one_success (tests.test_outputs.TestRound3ThermalCaps.test_sixteen_parallel_assignments_one_success)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/work/mobility_courier_evolve_17144/tests/test_outputs.py", line 259, in test_sixteen_parallel_assignments_one_success
+    self.assertEqual(results.count(201), 1)
+AssertionError: 16 != 1
+
+======================================================================
+FAIL: test_closure_replay_is_idempotent (tests.test_outputs.TestRound4Closures.test_closure_replay_is_idempotent)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/work/mobility_courier_evolve_17144/tests/test_outputs.py", line 326, in test_closure_replay_is_idempotent
+    self.assertEqual(len(hooks["webhooks"]), 1)
+AssertionError: 0 != 1
+
+======================================================================
+FAIL: test_distinct_closures_get_distinct_revisions (tests.test_outputs.TestRound4Closures.test_distinct_closures_get_distinct_revisions)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/work/mobility_courier_evolve_17144/tests/test_outputs.py", line 334, in test_distinct_closures_get_distinct_revisions
+    self.assertNotEqual(first["revision_id"], second["revision_id"])
+AssertionError: None == None
+
+======================================================================
+FAIL: test_exactly_five_minute_delta_notifies (tests.test_outputs.TestRound4Closures.test_exactly_five_minute_delta_notifies)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/work/mobility_courier_evolve_17144/tests/test_outputs.py", line 318, in test_exactly_five_minute_delta_notifies
+    self.assertTrue(body["webhook_sent"])
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_large_delta_reroutes_and_notifies (tests.test_outputs.TestRound4Closures.test_large_delta_reroutes_and_notifies)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/work/mobility_courier_evolve_17144/tests/test_outputs.py", line 292, in test_large_delta_reroutes_and_notifies
+    self.assertTrue(body["webhook_sent"])
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_small_delta_records_revision_without_webhook (tests.test_outputs.TestRound4Closures.test_small_delta_records_revision_without_webhook)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/work/mobility_courier_evolve_17144/tests/test_outputs.py", line 310, in test_small_delta_records_revision_without_webhook
+    self.assertEqual(len(revs["revisions"]), 1)
+AssertionError: 0 != 1
+
+----------------------------------------------------------------------
+Ran 24 tests in 0.020s
+
+FAILED (failures=14, errors=1)

@@ -1,0 +1,11 @@
+--- a/app/sla_engine.py
++++ b/app/sla_engine.py
+@@ -42,7 +42,7 @@
+         eta = round(cursor_min, 3)
+         etas[parcel["parcel_id"]] = eta
+         slack = round(float(parcel["deadline_min"]) - eta, 3)
+-        if parcel["priority"] == URGENT and slack < SLA_ALERT_SLACK_MIN:
++        if parcel["priority"] == URGENT and slack < 0:
+             alerts.append(
+                 {
+                     "parcel_id": parcel["parcel_id"],

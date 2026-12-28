@@ -1,0 +1,11 @@
+--- a/app/api.py
++++ b/app/api.py
+@@ -56,7 +56,7 @@
+             return 404, {"error": "unknown_van", "van_id": van_id}
+         parcels = []
+         total = 0.0
+-        for parcel in self._packer.parcels_for(van_id):
++        for parcel in reversed(self._packer.parcels_for(van_id)):
+             parcels.append({key: parcel[key] for key in MANIFEST_PARCEL_KEYS})
+             total += float(parcel["weight_kg"])
+         body = {

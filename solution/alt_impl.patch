@@ -1,0 +1,263 @@
+--- a/app/sla_engine.py
++++ b/app/sla_engine.py
+@@ -1,26 +1,49 @@
+-"""Round 1 dispatch planning: manifest sequence order only.
++"""Alternative Round 2 implementation based on a priority queue.
+ 
+-This baseline predates the Round 2 priority SLA change request. It
+-plans stops in manifest sequence order and emits no alerts. The Round 2
+-work replaces the ordering rule and adds slack based alerting without
+-changing the shape of the returned plan.
++Instead of partitioning and sorting two lists, every parcel is pushed
++onto a heap keyed by a tuple that encodes the dispatch policy, then
++popped in service order while a running clock accumulates leg times.
++The observable contract is identical to the reference: urgent medical
++parcels first by deadline, economy parcels after in manifest sequence,
++and an alert row for each urgent parcel with under ten minutes of
++slack at its computed ETA.
+ """
++
++import heapq
+ 
+ SLA_ALERT_SLACK_MIN = 10.0
+ 
+ 
++def _heap_key(parcel):
++    if parcel["priority"] == "urgent_medical":
++        return (0, float(parcel["deadline_min"]), parcel["seq"])
++    return (1, float(parcel["seq"]), parcel["seq"])
++
++
+ def plan_route(parcels, start_node, travel, now_min):
+-    """Return order, per parcel ETAs, and alerts for one van."""
+-    ordered = sorted(parcels, key=lambda p: p["seq"])
++    heap = [(_heap_key(p), p["parcel_id"], p) for p in parcels]
++    heapq.heapify(heap)
++    order = []
+     etas = {}
+-    cursor_node = start_node
+-    cursor_min = float(now_min)
+-    for parcel in ordered:
+-        cursor_min += travel(cursor_node, parcel["node"])
+-        etas[parcel["parcel_id"]] = round(cursor_min, 3)
+-        cursor_node = parcel["node"]
+-    return {
+-        "order": [p["parcel_id"] for p in ordered],
+-        "etas": etas,
+-        "alerts": [],
+-    }
++    alerts = []
++    clock = float(now_min)
++    at_node = start_node
++    while heap:
++        _key, _pid, parcel = heapq.heappop(heap)
++        clock += travel(at_node, parcel["node"])
++        at_node = parcel["node"]
++        eta = round(clock, 3)
++        order.append(parcel["parcel_id"])
++        etas[parcel["parcel_id"]] = eta
++        remaining = round(float(parcel["deadline_min"]) - eta, 3)
++        if parcel["priority"] == "urgent_medical" and remaining < SLA_ALERT_SLACK_MIN:
++            alerts.append(
++                {
++                    "parcel_id": parcel["parcel_id"],
++                    "kind": "sla_alert",
++                    "eta_min": eta,
++                    "deadline_min": float(parcel["deadline_min"]),
++                    "slack_min": remaining,
++                }
++            )
++    return {"order": order, "etas": etas, "alerts": alerts}
+--- a/app/cargo_packer.py
++++ b/app/cargo_packer.py
+@@ -1,9 +1,12 @@
+-"""Round 1 cargo assignment: record parcels against vans.
++"""Alternative Round 3 implementation based on a reservation ledger.
+ 
+-This baseline predates the Round 3 dual temperature compartment caps.
+-It accepts every assignment, so a van can be silently overloaded. The
+-Round 3 work adds atomic chilled and frozen capacity checks while
+-keeping the assignment result shape stable for existing callers.
++Capacity is never cached. Each assignment appends a ledger entry under
++a reentrant lock, and compartment loads are recomputed by folding the
++ledger on every decision. That trades a little CPU for a simpler
++correctness story: there is no derived counter that can drift away
++from the recorded parcels, so rollback is just discarding the entry
++that failed validation, and replay detection is a ledger lookup by
++parcel id.
+ """
+ 
+ import copy
+@@ -13,8 +16,8 @@
+ class CargoPacker:
+     def __init__(self, vans, parcels):
+         self._vans = {v["van_id"]: dict(v) for v in vans}
+-        self._parcels = [dict(p) for p in parcels]
+-        self._lock = threading.Lock()
++        self._ledger = [dict(p) for p in parcels]
++        self._lock = threading.RLock()
+ 
+     def van_ids(self):
+         return sorted(self._vans)
+@@ -24,23 +27,55 @@
+         return dict(found) if found else None
+ 
+     def parcels_for(self, van_id):
+-        mine = [p for p in self._parcels if p["van_id"] == van_id]
++        mine = [p for p in self._ledger if p["van_id"] == van_id]
+         mine.sort(key=lambda p: p["seq"])
+         return copy.deepcopy(mine)
+ 
+     def totals(self, van_id):
+         totals = {"ambient": 0.0, "chilled": 0.0, "frozen": 0.0}
+-        for parcel in self._parcels:
+-            if parcel["van_id"] == van_id:
+-                totals[parcel["temp_class"]] += float(parcel["weight_kg"])
++        for entry in self._ledger:
++            if entry["van_id"] == van_id:
++                totals[entry["temp_class"]] += float(entry["weight_kg"])
+         return {k: round(v, 3) for k, v in totals.items()}
+ 
+     def assign(self, van_id, parcel):
+-        """Assign one parcel. Returns (status, body)."""
+         with self._lock:
+-            if van_id not in self._vans:
++            van = self._vans.get(van_id)
++            if van is None:
+                 return 404, {"error": "unknown_van", "van_id": van_id}
+-            record = dict(parcel)
+-            record["van_id"] = van_id
+-            self._parcels.append(record)
+-            return 201, {"parcel_id": record["parcel_id"], "van_id": van_id}
++            prior = next(
++                (e for e in self._ledger if e["parcel_id"] == parcel["parcel_id"]),
++                None,
++            )
++            if prior is not None:
++                if prior["van_id"] == van_id:
++                    return 201, {
++                        "parcel_id": parcel["parcel_id"],
++                        "van_id": van_id,
++                        "idempotent_replay": True,
++                    }
++                return 409, {
++                    "error": "parcel_on_other_van",
++                    "parcel_id": parcel["parcel_id"],
++                }
++            caps = {
++                "chilled": float(van["chilled_cap_kg"]),
++                "frozen": float(van["frozen_cap_kg"]),
++            }
++            temp_class = parcel["temp_class"]
++            if temp_class in caps:
++                projected = self.totals(van_id)[temp_class] + float(
++                    parcel["weight_kg"]
++                )
++                if projected > caps[temp_class] + 1e-9:
++                    return 409, {
++                        "error": "thermal_cap_exceeded",
++                        "van_id": van_id,
++                        "temp_class": temp_class,
++                        "cap_kg": caps[temp_class],
++                        "loaded_kg": self.totals(van_id)[temp_class],
++                    }
++            entry = dict(parcel)
++            entry["van_id"] = van_id
++            self._ledger.append(entry)
++            return 201, {"parcel_id": entry["parcel_id"], "van_id": van_id}
+--- a/app/closure_webhooks.py
++++ b/app/closure_webhooks.py
+@@ -1,33 +1,83 @@
+-"""Round 1 closure handling: report the ETA delta, nothing more.
++"""Alternative Round 4 implementation based on frozen records.
+ 
+-This baseline predates the Round 4 road closure change request. It
+-computes how much slower the detour is but records no route revision
+-and sends no webhook, so downstream systems never learn about a
+-closure. The Round 4 work adds immutable revisions, idempotent replay,
+-and threshold gated webhooks.
++Revisions are stored as tuples in an append only journal and only
++materialised as dicts on read, which makes accidental mutation of
++history structurally impossible rather than merely discouraged. The
++webhook gate is a threshold table lookup: deltas are bucketed, and
++only the bucket at or above five minutes notifies. Closure ids map to
++their journal position, so a replay is answered from the journal
++without appending or notifying again.
+ """
+ 
+ WEBHOOK_MIN_DELTA_MIN = 5.0
++_NOTIFY_BUCKETS = ((5.0, True), (float("-inf"), False))
++
++
++def _should_notify(delta):
++    for floor, notify in _NOTIFY_BUCKETS:
++        if delta >= floor:
++            return notify
++    return False
+ 
+ 
+ class ClosureEngine:
+     def __init__(self):
+-        self._revisions = []
++        self._journal = []
+         self._webhooks = []
++        self._position_by_closure = {}
++
++    def _materialise(self, record):
++        revision_id, closure_id, van_id, delta, path = record
++        return {
++            "revision_id": revision_id,
++            "closure_id": closure_id,
++            "van_id": van_id,
++            "eta_delta_min": delta,
++            "path": list(path),
++        }
+ 
+     def handle(self, closure_id, van_id, old_minutes, new_minutes, new_path):
++        if closure_id in self._position_by_closure:
++            record = self._journal[self._position_by_closure[closure_id]]
++            view = self._materialise(record)
++            return {
++                "closure_id": closure_id,
++                "van_id": van_id,
++                "eta_delta_min": view["eta_delta_min"],
++                "webhook_sent": _should_notify(view["eta_delta_min"]),
++                "revision_id": view["revision_id"],
++                "path": view["path"],
++                "idempotent_replay": True,
++            }
+         delta = round(float(new_minutes) - float(old_minutes), 3)
++        revision_id = "rev-%04d" % (len(self._journal) + 1)
++        record = (revision_id, closure_id, van_id, delta, tuple(new_path))
++        self._position_by_closure[closure_id] = len(self._journal)
++        self._journal.append(record)
++        notify = _should_notify(delta)
++        if notify:
++            self._webhooks.append(
++                {
++                    "kind": "closure_eta_delta",
++                    "closure_id": closure_id,
++                    "van_id": van_id,
++                    "eta_delta_min": delta,
++                    "revision_id": revision_id,
++                }
++            )
+         return {
+             "closure_id": closure_id,
+             "van_id": van_id,
+             "eta_delta_min": delta,
+-            "webhook_sent": False,
+-            "revision_id": None,
++            "webhook_sent": notify,
++            "revision_id": revision_id,
+             "path": list(new_path),
+         }
+ 
+     def revisions_for(self, van_id):
+-        return [dict(r) for r in self._revisions if r["van_id"] == van_id]
++        return [
++            self._materialise(r) for r in self._journal if r[2] == van_id
++        ]
+ 
+     def webhook_log(self):
+         return [dict(w) for w in self._webhooks]
