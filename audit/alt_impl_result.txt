@@ -1,7 +1,8 @@
-alt_impl.patch exit code: 0
-seconds: 0.103
-........................
+alternative exit code: 0
+seconds: 0.886
+live: False
+.......s....................................
 ----------------------------------------------------------------------
-Ran 24 tests in 0.016s
+Ran 44 tests in 0.681s
 
-OK
+OK (skipped=1)

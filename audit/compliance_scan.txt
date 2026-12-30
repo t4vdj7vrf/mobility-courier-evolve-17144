@@ -1,3 +1,5 @@
-compliance scan over 86 files
-secret or personal data hits: 0
-result: CLEAN
+compliance scan ok
+src_files=21 src_bytes=75653 duplicate_line_rate=0.1659
+orphan_modules=none
+duplicate_files=none
+scanned_files=78

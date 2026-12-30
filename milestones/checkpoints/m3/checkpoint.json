@@ -1,17 +1,14 @@
 {
-  "milestone_id": "M3",
-  "captured_at_utc": "2026-12-28T17:41:54.110690+00:00",
-  "upgraded_modules": [
-    "sla_engine.py",
-    "cargo_packer.py"
-  ],
-  "files_sha256": {
-    "app/__init__.py": "1163e30ce936aa35c31333f0b3ddc35ca465f5392e4cb8dd53bbc74b6f4d54d6",
-    "app/api.py": "1101446779ecb7d415059467de8248d82f8eec75ef374837ca4fd8ea648552d4",
-    "app/cargo_packer.py": "3ce61b51a7b960ed86010ffc97a702ff53a50042c105d63228094257ff22c596",
-    "app/closure_webhooks.py": "5a009008dd4a8374cefed39ed8af387891308ac9bc68d2a2914de47b3dec76ba",
-    "app/router.py": "bf62840c26c7218d124e0631e18513a814814a91029e1acbcbcfbda39e099994",
-    "app/seed_data.py": "982a3a6ea356f0810283498f84e8464e1516fa69677ed26f82743de95d0afb9d",
-    "app/sla_engine.py": "a43944964826614193ed235117a4beb113f78ba42941f46d49540ee6ff68f3f4"
-  }
+  "milestone": "M3",
+  "name": "Dual temperature caps",
+  "stage": "m3",
+  "frozen_sha256": {
+    "instruction.md": "35ad1ffb5d8ee8ade71792adb26146acb5bb2ca74b04c52de20ad8928d5f77c3",
+    "db/init/001_schema.sql": "5e47d061a06528bf038c5f7e7bbd713c64c0eaa249340b30e346677f19ea21ab",
+    "data/seed_manifest.json": "3efb91130c8e863565e59348d7fb043497b6c323228b70ec96844f05a803e361",
+    "environment/app/seed_data.py": "acc1738c4504c3a832ef6938a6fe41fae1481741692df9d40a546e5f281ef3fa",
+    "requirements.lock": "aaf8bdd3b5d85d68ac007a60c14ca5c7662f37ebf0eb7038df4e9ee2037c5d9a"
+  },
+  "module_file": "environment/app/thermal.py",
+  "symbol": "would_exceed"
 }

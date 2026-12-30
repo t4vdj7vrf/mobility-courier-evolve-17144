@@ -1,151 +1,168 @@
 """Mutation testing over the reference implementation.
 
-Thirty semantic mutants each break one boundary, comparison, ordering
-rule, or side effect. Every mutant is materialised in a disposable
-copy of the reference tree and the full behaviour suite runs against
-it. A mutant is killed only when the suite actually fails. The report
-records per mutant outcomes and measured runtimes; nothing is
-estimated. Kill rate below 85 percent fails verification.
+Each mutant is one small semantic change applied to a throwaway
+copy of the reference tree. A mutant is killed when the behaviour
+suite fails on it. The gate is at least 30 mutants with a kill
+rate of at least 0.95, which proves the suite detects boundary
+drift rather than rubber stamping the reference. Results are
+written to --out-dir when given, else beside this script.
 """
 
+import argparse
 import json
 import shutil
 import sys
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _harness import REPO, make_tree, mutate, run_behaviour_tests  # noqa: E402
+from _harness import make_case, run_behaviour  # noqa: E402
 
-SLA = "app/sla_engine.py"
-PACKER = "app/cargo_packer.py"
-CLOSURE = "app/closure_webhooks.py"
-API = "app/api.py"
-ROUTER = "app/router.py"
+APP = "environment/app"
 
 MUTANTS = [
-    ("M01", SLA, "SLA_ALERT_SLACK_MIN = 10.0", "SLA_ALERT_SLACK_MIN = 0.0",
-     "alert threshold lowered to zero"),
-    ("M02", SLA, "SLA_ALERT_SLACK_MIN = 10.0", "SLA_ALERT_SLACK_MIN = 20.0",
-     "alert threshold raised to twenty"),
-    ("M03", SLA, "slack < SLA_ALERT_SLACK_MIN", "slack <= SLA_ALERT_SLACK_MIN",
-     "strict slack boundary made inclusive"),
-    ("M04", SLA, 'key=lambda p: (p["deadline_min"], p["seq"])',
-     'key=lambda p: (-p["deadline_min"], p["seq"])',
-     "urgent deadline order reversed"),
-    ("M05", SLA, "ordered = urgent + economy", "ordered = economy + urgent",
-     "preemption inverted"),
-    ("M06", SLA, 'if parcel["priority"] == URGENT and slack',
-     'if parcel["priority"] != URGENT and slack',
-     "alerts moved to economy parcels"),
-    ("M07", SLA, 'float(parcel["deadline_min"]) - eta',
-     'eta - float(parcel["deadline_min"])',
-     "slack sign flipped"),
-    ("M08", SLA, '"kind": "sla_alert"', '"kind": "alert"',
-     "alert kind renamed"),
-    ("M09", SLA, 'cursor_min += travel(cursor_node, parcel["node"])',
-     "cursor_min += 0",
-     "leg travel time ignored in ETAs"),
-    ("M10", PACKER, "> cap + EPSILON", ">= cap",
-     "exactly at cap rejected"),
-    ("M11", PACKER, "> cap + EPSILON", "> cap + 9999",
-     "cap effectively removed"),
-    ("M12", PACKER, 'return float(van["chilled_cap_kg"])',
-     'return float(van["frozen_cap_kg"])',
-     "chilled checked against frozen cap"),
-    ("M13", PACKER, 'return float(van["frozen_cap_kg"])',
+    ("slack_boundary_inclusive", APP + "/sla_engine.py",
+     "if slack_for(parcel, eta) < SLA_ALERT_SLACK_MIN:",
+     "if slack_for(parcel, eta) <= SLA_ALERT_SLACK_MIN:"),
+    ("urgent_deadline_reversed", APP + "/sla_engine.py",
+     'urgent.sort(key=lambda p: (float(p["deadline_min"]), p["seq"],',
+     'urgent.sort(key=lambda p: (-float(p["deadline_min"]), p["seq"],'),
+    ("economy_sequence_reversed", APP + "/sla_engine.py",
+     'return sorted(parcels, key=lambda p: (p["seq"], p["parcel_id"]))',
+     'return sorted(parcels, key=lambda p: (-p["seq"], p["parcel_id"]))'),
+    ("economy_alerts_enabled", APP + "/sla_engine.py",
+     'if parcel["priority"] != URGENT_PRIORITY:',
+     'if parcel["priority"] == URGENT_PRIORITY:'),
+    ("slack_sign_flipped", APP + "/sla_engine.py",
+     'return round_minutes(float(parcel["deadline_min"]) - float(eta_min))',
+     'return round_minutes(float(eta_min) - float(parcel["deadline_min"]))'),
+    ("plan_start_ignored", APP + "/sla_engine.py",
+     "cursor_min = float(now_min)",
+     "cursor_min = 0.0"),
+    ("urgent_economy_swapped", APP + "/sla_engine.py",
+     "return urgent + sequence_order(economy)",
+     "return sequence_order(economy) + urgent"),
+    ("alert_threshold_raised", APP + "/sla_engine.py",
+     "SLA_ALERT_SLACK_MIN = 10.0",
+     "SLA_ALERT_SLACK_MIN = 20.0"),
+    ("cap_exact_rejected", APP + "/thermal.py",
+     "return projected > cap + EPSILON",
+     "return projected >= cap"),
+    ("compartment_caps_swapped", APP + "/thermal.py",
      'return float(van["chilled_cap_kg"])',
-     "frozen checked against chilled cap"),
-    ("M14", PACKER, 'if existing["van_id"] == van_id:', "if False:",
-     "idempotent replay removed"),
-    ("M15", PACKER,
-     'return 409, {\n                        "error": "thermal_cap_exceeded",',
-     'return 201, {\n                        "error": "thermal_cap_exceeded",',
-     "cap conflict reported as success"),
-    ("M16", PACKER, 'loaded + float(parcel["weight_kg"])', "loaded + 0",
-     "incoming weight ignored"),
-    ("M17", PACKER, 'totals[parcel["temp_class"]]',
-     'totals["ambient"]',
-     "all weight booked as ambient"),
-    ("M18", CLOSURE, "delta >= WEBHOOK_MIN_DELTA_MIN",
-     "delta > WEBHOOK_MIN_DELTA_MIN",
-     "five minute boundary made exclusive"),
-    ("M19", CLOSURE, "WEBHOOK_MIN_DELTA_MIN = 5.0",
-     "WEBHOOK_MIN_DELTA_MIN = 0.0",
-     "webhook threshold lowered to zero"),
-    ("M20", CLOSURE, "WEBHOOK_MIN_DELTA_MIN = 5.0",
-     "WEBHOOK_MIN_DELTA_MIN = 10.0",
-     "webhook threshold raised to ten"),
-    ("M21", CLOSURE, "webhook_sent = delta >= WEBHOOK_MIN_DELTA_MIN",
-     "webhook_sent = True",
-     "webhook always sent"),
-    ("M22", CLOSURE, "self._revisions.append(copy.deepcopy(revision))",
-     "pass",
-     "route revision not stored"),
-    ("M23", CLOSURE, "if closure_id in self._seen:", "if False:",
-     "closure idempotency removed"),
-    ("M24", CLOSURE,
-     "delta = round(float(new_minutes) - float(old_minutes), 3)",
-     "delta = round(float(old_minutes) - float(new_minutes), 3)",
-     "eta delta sign flipped"),
-    ("M25", CLOSURE, 'revision_id = "rev-%04d" % (len(self._revisions) + 1)',
-     'revision_id = "rev-0001"',
-     "revision ids collide"),
-    ("M26", CLOSURE, "copy.deepcopy(r) for r in self._revisions",
-     "r for r in self._revisions",
-     "stored revisions exposed mutably"),
-    ("M27", API, "for parcel in self._packer.parcels_for(van_id):",
-     "for parcel in reversed(self._packer.parcels_for(van_id)):",
-     "manifest order reversed"),
-    ("M28", API, '"total_weight_kg": round(total, 3),',
-     '"total_kg": round(total, 3),',
-     "manifest key renamed"),
-    ("M29", ROUTER, "if _edge_key(node, neighbour) in blocked:",
-     "if False:",
-     "blocked edge ignored by router"),
-    ("M30", API, "if marker not in known:", "if True:",
-     "alert deduplication removed"),
+     'return float(van["frozen_cap_kg"])'),
+    ("ambient_capped", APP + "/thermal.py",
+     "    if temp_class == \"frozen\":\n        return float(van[\"frozen_cap_kg\"])\n    return None",
+     "    if temp_class == \"frozen\":\n        return float(van[\"frozen_cap_kg\"])\n    return 0.0"),
+    ("cap_epsilon_huge", APP + "/thermal.py",
+     "EPSILON = 1e-9",
+     "EPSILON = 100.0"),
+    ("duplicate_replay_rejected", APP + "/cargo_packer.py",
+     "                    if existing[\"van_id\"] == van_id:\n                        return 201, {",
+     "                    if existing[\"van_id\"] == van_id:\n                        return 409, {"),
+    ("cross_van_duplicate_allowed", APP + "/cargo_packer.py",
+     "                    return ParcelConflict(",
+     "                    return 201, {\"parcel_id\": parcel[\"parcel_id\"], \"van_id\": van_id} or ParcelConflict("),
+    ("unknown_van_status", APP + "/errors.py",
+     "class UnknownVan(DomainError):\n    code = \"unknown_van\"\n    status = 404",
+     "class UnknownVan(DomainError):\n    code = \"unknown_van\"\n    status = 200"),
+    ("webhook_boundary_exclusive", APP + "/closure_webhooks.py",
+     "webhook_sent = delta >= WEBHOOK_MIN_DELTA_MIN",
+     "webhook_sent = delta > WEBHOOK_MIN_DELTA_MIN"),
+    ("webhook_threshold_raised", APP + "/closure_webhooks.py",
+     "WEBHOOK_MIN_DELTA_MIN = 5.0",
+     "WEBHOOK_MIN_DELTA_MIN = 13.0"),
+    ("delta_sign_flipped", APP + "/closure_webhooks.py",
+     "return round_minutes(float(new_minutes) - float(old_minutes))",
+     "return round_minutes(float(old_minutes) - float(new_minutes))"),
+    ("revision_not_recorded", APP + "/closure_webhooks.py",
+     "stored, _created = self._revisions.append(revision)",
+     "stored = revision"),
+    ("revision_id_constant", APP + "/closure_webhooks.py",
+     '"revision_id": "rev-" + str(closure_id),',
+     '"revision_id": "rev-constant",'),
+    ("webhook_always_fires", APP + "/closure_webhooks.py",
+     "webhook_sent = delta >= WEBHOOK_MIN_DELTA_MIN",
+     "webhook_sent = True"),
+    ("detour_path_reversed", APP + "/closure_webhooks.py",
+     '"path": list(new_path),\n            "webhook_sent": webhook_sent,',
+     '"path": list(reversed(new_path)),\n            "webhook_sent": webhook_sent,'),
+    ("blocked_edge_ignored", APP + "/router.py",
+     "if edge_key(node, neighbour) in blocked:",
+     "if False and edge_key(node, neighbour) in blocked:"),
+    ("travel_minutes_inflated", APP + "/router.py",
+     "return dist[dest], path",
+     "return dist[dest] + 1.0, path"),
+    ("manifest_order_reversed", APP + "/manifest.py",
+     "for parcel in parcels:\n        entries.append(ordered_subset(parcel, MANIFEST_PARCEL_KEYS))",
+     "for parcel in reversed(parcels):\n        entries.append(ordered_subset(parcel, MANIFEST_PARCEL_KEYS))"),
+    ("manifest_total_halved", APP + "/manifest.py",
+     '"total_weight_kg": round_weight(total),',
+     '"total_weight_kg": round_weight(total / 2),'),
+    ("manifest_count_off_by_one", APP + "/manifest.py",
+     '"parcel_count": len(entries),',
+     '"parcel_count": len(entries) + 1,'),
+    ("alerts_not_stored", APP + "/api.py",
+     'added = self._alert_store.record(plan["alerts"])',
+     "added = self._alert_store.record([])"),
+    ("no_route_status_ok", APP + "/errors.py",
+     "class NoRoute(DomainError):\n    code = \"no_route\"\n    status = 422",
+     "class NoRoute(DomainError):\n    code = \"no_route\"\n    status = 200"),
+    ("seed_parcel_count_changed", APP + "/seed_data.py",
+     "PARCEL_COUNT = 900",
+     "PARCEL_COUNT = 800"),
+    ("manifest_unknown_van_ok", APP + "/api.py",
+     "        if self._packer.van(van_id) is None:\n            return unknown_van_pair(van_id)\n        parcels = self._packer.parcels_for(van_id)",
+     "        parcels = self._packer.parcels_for(van_id)"),
+    ("plan_order_not_returned", APP + "/api.py",
+     '"order": plan["order"],',
+     '"order": list(reversed(plan["order"])),'),
 ]
 
 
 def main():
-    started = time.perf_counter()
-    records = []
-    for mutant_id, rel, old, new, description in MUTANTS:
-        tmp, tree = make_tree("reference.patch")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out-dir", default=None)
+    args = parser.parse_args()
+    results = []
+    for name, rel, old, new in MUTANTS:
+        tmp, case = make_case("reference")
         try:
-            mutate(tree, rel, old, new)
-            rc, _output, seconds = run_behaviour_tests(tree)
-            records.append(
-                {
-                    "mutant": mutant_id,
-                    "file": rel,
-                    "description": description,
-                    "killed": rc != 0,
-                    "test_exit_code": rc,
-                    "seconds": round(seconds, 3),
-                }
-            )
-            print("%s %s (%.2fs)" % (mutant_id, "killed" if rc else "SURVIVED", seconds))
+            target = case / rel
+            text = target.read_text(encoding="utf-8")
+            if old not in text:
+                results.append({
+                    "mutant": name, "killed": False,
+                    "detail": "pattern not found in %s" % rel,
+                })
+                print("mutant %s pattern missing" % name)
+                continue
+            target.write_text(text.replace(old, new, 1), encoding="utf-8")
+            rc, _output, seconds = run_behaviour(case)
+            killed = rc != 0
+            results.append({
+                "mutant": name, "killed": killed,
+                "exit_code": rc, "seconds": round(seconds, 3),
+            })
+            print("mutant %s %s" % (name, "killed" if killed else "SURVIVED"))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
-    killed = sum(1 for r in records if r["killed"])
-    total = len(records)
+    total = len(results)
+    killed = sum(1 for r in results if r["killed"])
+    rate = killed / total if total else 0.0
     report = {
         "mutants_total": total,
         "mutants_killed": killed,
-        "kill_rate_percent": round(100.0 * killed / total, 2),
-        "wall_seconds": round(time.perf_counter() - started, 3),
-        "results": records,
+        "kill_rate": round(rate, 4),
+        "kill_rate_percent": round(rate * 100, 2),
+        "results": results,
     }
-    (REPO / "audit" / "mutation_report.json").write_text(
+    out_dir = Path(args.out_dir) if args.out_dir else Path(__file__).parent
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "mutation_report.json").write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8"
     )
-    print(
-        "mutation kill rate: %d/%d = %.2f%% in %.2fs"
-        % (killed, total, report["kill_rate_percent"], report["wall_seconds"])
-    )
-    return 0 if report["kill_rate_percent"] >= 85.0 else 1
+    print("mutation gate killed %d of %d rate %.4f" % (killed, total, rate))
+    return 0 if total >= 30 and rate >= 0.95 else 1
 
 
 if __name__ == "__main__":

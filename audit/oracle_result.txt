@@ -1,7 +1,8 @@
-reference.patch exit code: 0
-seconds: 0.103
-........................
+reference exit code: 0
+seconds: 0.848
+live: False
+.......s....................................
 ----------------------------------------------------------------------
-Ran 24 tests in 0.017s
+Ran 44 tests in 0.667s
 
-OK
+OK (skipped=1)

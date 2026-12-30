@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Full verification, local sandbox first.
-# Local mode needs only Python 3.12 and sha256sum: the domain core is
-# standard library only, so no Docker daemon and no installs are
-# required to reproduce every number in audit/.
-# Container mode: docker compose --profile verify run verify
-# runs the test suite inside the two container topology, where the
-# solve service remains isolated from tests and solution material.
-set -euo pipefail
-cd "$(dirname "$0")/.."
-PYTHONDONTWRITEBYTECODE=1 python3 audit/verify_all.py
+# Full verification entrypoint. Evidence is written to a temporary
+# directory so the run works against a read only mount, as in the
+# compose verify service, and never dirties the delivered tree.
+# Container mode: docker compose --profile verify run --rm verify
+# runs this same command against live Postgres, Redis, and HTTP.
+set -u
+export PYTHONDONTWRITEBYTECODE=1
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+cd "$ROOT"
+python3 -B audit/verify_all.py --out-dir "$WORK"

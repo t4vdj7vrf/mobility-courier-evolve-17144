@@ -1,5 +1,5 @@
 diff --git a/environment/app/api.py b/environment/app/api.py
-index 36169d6..8998cb2 100644
+index 36169d6..bf35e27 100644
 --- a/environment/app/api.py
 +++ b/environment/app/api.py
 @@ -16,7 +16,9 @@ Boundary invariants defended here:
@@ -162,7 +162,7 @@ index 36169d6..8998cb2 100644
  
      def post_closure(self, closure_id, van_id, edge_a, edge_b, dest_node):
          van = self._packer.van(van_id)
-@@ -185,27 +263,49 @@ class CourierService:
+@@ -185,27 +263,47 @@ class CourierService:
              validate_closure_fields(closure_id, edge_a, edge_b, dest_node)
          except DomainError as error:
              return error_pair(error)
@@ -196,9 +196,7 @@ index 36169d6..8998cb2 100644
 +                    closure_id=closure_id, van_id=van_id
 +                ).to_pair()
 +            delta = round(float(new_minutes) - float(old_minutes), 3)
-+            revision_id = "alt-rev-%04d" % (
-+                len(self._alt_closure_events) + 1
-+            )
++            revision_id = "alt-rev-" + str(closure_id)
 +            result = {
 +                "closure_id": closure_id,
 +                "van_id": van_id,
@@ -228,7 +226,7 @@ index 36169d6..8998cb2 100644
  
      def _persist_closure(self, closure_id, van_id, edge_a, edge_b,
                           dest_node, result):
-@@ -237,13 +337,34 @@ class CourierService:
+@@ -237,13 +335,34 @@ class CourierService:
          self._storage.record_closure(closure_row, revision_row, webhook_row)
  
      def revisions(self, van_id):

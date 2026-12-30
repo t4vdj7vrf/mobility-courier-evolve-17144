@@ -1,0 +1,10 @@
+{
+  "src_files": 21,
+  "src_bytes": 75653,
+  "duplicate_line_rate": 0.1659,
+  "orphan_modules": [],
+  "duplicate_files": [],
+  "scanned_files": 78,
+  "problems": [],
+  "ok": true
+}

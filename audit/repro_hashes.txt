@@ -1,4 +1,4 @@
-environment tree sha256 run 1: d1b40d5e514164f170677d0584bb8e050f9d635cdac8e60db885ca134d0ad566
-environment tree sha256 run 2: d1b40d5e514164f170677d0584bb8e050f9d635cdac8e60db885ca134d0ad566
+environment tree sha256 run 1: 39038efc3964caabbc3270f6fe3a8b7cb6feb16d27a73479b20674a271d5f75a
+environment tree sha256 run 2: 39038efc3964caabbc3270f6fe3a8b7cb6feb16d27a73479b20674a271d5f75a
 identical: True
-note: Docker daemon unavailable in the authoring sandbox, so reproducibility is evidenced by identical tree digests and the deterministic seed rather than container rebuilds.
+note: seed 417144 dataset digest is recorded in data/seed_manifest.json; container rebuild reproducibility is exercised by the compose verify service.

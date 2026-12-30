@@ -24,11 +24,15 @@ CREATE TABLE IF NOT EXISTS parcels (
     priority TEXT NOT NULL
         CHECK (priority IN ('economy', 'urgent_medical')),
     node TEXT NOT NULL,
-    deadline_min NUMERIC(10, 2) NOT NULL DEFAULT 0
+    deadline_min NUMERIC(10, 2) NOT NULL DEFAULT 0,
+    instance_id TEXT NOT NULL DEFAULT 'seed'
 );
 
 CREATE INDEX IF NOT EXISTS parcels_van_seq_idx
     ON parcels (van_id, seq);
+
+ALTER TABLE parcels
+    ADD COLUMN IF NOT EXISTS instance_id TEXT NOT NULL DEFAULT 'seed';
 
 CREATE TABLE IF NOT EXISTS road_edges (
     node_a TEXT NOT NULL,
@@ -92,6 +96,9 @@ DECLARE
     cap NUMERIC;
     loaded NUMERIC;
 BEGIN
+    IF EXISTS (SELECT 1 FROM parcels WHERE parcel_id = NEW.parcel_id) THEN
+        RETURN NEW;
+    END IF;
     IF NEW.temp_class = 'ambient' THEN
         RETURN NEW;
     END IF;
@@ -101,7 +108,8 @@ BEGIN
       INTO cap FROM vans WHERE van_id = NEW.van_id;
     SELECT COALESCE(SUM(weight_kg), 0) INTO loaded
       FROM parcels
-     WHERE van_id = NEW.van_id AND temp_class = NEW.temp_class;
+     WHERE van_id = NEW.van_id AND temp_class = NEW.temp_class
+       AND instance_id = NEW.instance_id;
     IF loaded + NEW.weight_kg > cap THEN
         RAISE EXCEPTION 'thermal cap exceeded for van %', NEW.van_id
             USING ERRCODE = 'check_violation';

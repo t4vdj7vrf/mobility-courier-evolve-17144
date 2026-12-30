@@ -50,10 +50,10 @@ index 08d340b..68fda76 100644
              self._parcels.append(record)
              return 201, {"parcel_id": record["parcel_id"], "van_id": van_id}
 diff --git a/environment/app/closure_webhooks.py b/environment/app/closure_webhooks.py
-index 52a37dc..0a89d8e 100644
+index 52a37dc..c1b5762 100644
 --- a/environment/app/closure_webhooks.py
 +++ b/environment/app/closure_webhooks.py
-@@ -27,13 +27,46 @@ class ClosureEngine:
+@@ -27,13 +27,44 @@ class ClosureEngine:
          return round_minutes(float(new_minutes) - float(old_minutes))
  
      def handle(self, closure_id, van_id, old_minutes, new_minutes, new_path):
@@ -77,9 +77,7 @@ index 52a37dc..0a89d8e 100644
          delta = self.delta_minutes(old_minutes, new_minutes)
 +        webhook_sent = delta >= WEBHOOK_MIN_DELTA_MIN
 +        revision = {
-+            "revision_id": revision_id_for(
-+                self._revisions.next_sequence()
-+            ),
++            "revision_id": "rev-" + str(closure_id),
 +            "closure_id": closure_id,
 +            "van_id": van_id,
 +            "eta_delta_min": delta,

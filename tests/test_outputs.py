@@ -170,6 +170,16 @@ class TestRound2Sla(unittest.TestCase):
         _status, body = svc.plan_dispatch("van-1")
         self.assertEqual(body["alerts"], [])
 
+    def test_plan_etas_start_at_now_min(self):
+        svc = CourierService(dataset([
+            parcel("med-1", 1, "bravo", priority="urgent_medical",
+                   deadline=115.0),
+        ]))
+        _status, body = svc.plan_dispatch("van-1", now_min=100.0)
+        self.assertEqual(body["etas"]["med-1"], 106.0)
+        self.assertEqual(len(body["alerts"]), 1)
+        self.assertEqual(body["alerts"][0]["slack_min"], 9.0)
+
     def test_replan_does_not_duplicate_alerts(self):
         svc = CourierService(dataset([
             parcel("med-1", 1, "bravo", priority="urgent_medical",

@@ -16,6 +16,7 @@ database by reading them back with an independent pg8000 client.
 """
 
 import threading
+import uuid
 
 DDL_STATEMENTS = (
     """
@@ -37,8 +38,13 @@ DDL_STATEMENTS = (
         priority TEXT NOT NULL
             CHECK (priority IN ('economy', 'urgent_medical')),
         node TEXT NOT NULL,
-        deadline_min NUMERIC(10, 2) NOT NULL DEFAULT 0
+        deadline_min NUMERIC(10, 2) NOT NULL DEFAULT 0,
+        instance_id TEXT NOT NULL DEFAULT 'seed'
     )
+    """,
+    """
+    ALTER TABLE parcels
+        ADD COLUMN IF NOT EXISTS instance_id TEXT NOT NULL DEFAULT 'seed'
     """,
     """
     CREATE TABLE IF NOT EXISTS road_edges (
@@ -87,6 +93,48 @@ DDL_STATEMENTS = (
         created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )
     """,
+    """
+    CREATE OR REPLACE FUNCTION enforce_thermal_caps()
+    RETURNS trigger AS $fn$
+    DECLARE
+        cap NUMERIC;
+        loaded NUMERIC;
+    BEGIN
+        IF EXISTS (SELECT 1 FROM parcels
+                   WHERE parcel_id = NEW.parcel_id) THEN
+            RETURN NEW;
+        END IF;
+        IF NEW.temp_class = 'ambient' THEN
+            RETURN NEW;
+        END IF;
+        PERFORM 1 FROM vans WHERE van_id = NEW.van_id FOR UPDATE;
+        SELECT CASE WHEN NEW.temp_class = 'chilled'
+                    THEN chilled_cap_kg ELSE frozen_cap_kg END
+          INTO cap FROM vans WHERE van_id = NEW.van_id;
+        SELECT COALESCE(SUM(weight_kg), 0) INTO loaded
+          FROM parcels
+         WHERE van_id = NEW.van_id AND temp_class = NEW.temp_class
+           AND instance_id = NEW.instance_id;
+        IF loaded + NEW.weight_kg > cap THEN
+            RAISE EXCEPTION 'thermal cap exceeded for van %', NEW.van_id
+                USING ERRCODE = 'check_violation';
+        END IF;
+        RETURN NEW;
+    END;
+    $fn$ LANGUAGE plpgsql
+    """,
+    """
+    DO $do$
+    BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_trigger
+                       WHERE tgname = 'parcels_thermal_caps') THEN
+            CREATE TRIGGER parcels_thermal_caps
+                BEFORE INSERT ON parcels
+                FOR EACH ROW EXECUTE FUNCTION enforce_thermal_caps();
+        END IF;
+    END;
+    $do$
+    """,
 )
 
 
@@ -106,6 +154,7 @@ class PostgresStore:
             "webhooks": {},
         }
         self._schema_ready = False
+        self._instance_id = uuid.uuid4().hex[:12]
 
     @property
     def enabled(self):
@@ -179,20 +228,23 @@ class PostgresStore:
             statements.append((
                 "INSERT INTO vans (van_id, start_node, chilled_cap_kg,"
                 " frozen_cap_kg) VALUES (%s, %s, %s, %s)"
-                " ON CONFLICT (van_id) DO NOTHING",
+                " ON CONFLICT (van_id) DO UPDATE SET"
+                " start_node = EXCLUDED.start_node,"
+                " chilled_cap_kg = EXCLUDED.chilled_cap_kg,"
+                " frozen_cap_kg = EXCLUDED.frozen_cap_kg",
                 (van["van_id"], van["start_node"],
                  van["chilled_cap_kg"], van["frozen_cap_kg"]),
             ))
         for parcel in dataset["parcels"]:
             statements.append((
                 "INSERT INTO parcels (parcel_id, van_id, seq, temp_class,"
-                " weight_kg, priority, node, deadline_min)"
-                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s)"
+                " weight_kg, priority, node, deadline_min, instance_id)"
+                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)"
                 " ON CONFLICT (parcel_id) DO NOTHING",
                 (parcel["parcel_id"], parcel["van_id"], parcel["seq"],
                  parcel["temp_class"], parcel["weight_kg"],
                  parcel["priority"], parcel["node"],
-                 parcel.get("deadline_min", 0.0)),
+                 parcel.get("deadline_min", 0.0), self._instance_id),
             ))
         for edge in dataset["edges"]:
             node_a, node_b = sorted((edge["a"], edge["b"]))
@@ -212,12 +264,13 @@ class PostgresStore:
             return True
         self._execute([(
             "INSERT INTO parcels (parcel_id, van_id, seq, temp_class,"
-            " weight_kg, priority, node, deadline_min)"
-            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s)"
+            " weight_kg, priority, node, deadline_min, instance_id)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)"
             " ON CONFLICT (parcel_id) DO NOTHING",
             (parcel["parcel_id"], parcel["van_id"], parcel["seq"],
              parcel["temp_class"], parcel["weight_kg"], parcel["priority"],
-             parcel["node"], parcel.get("deadline_min", 0.0)),
+             parcel["node"], parcel.get("deadline_min", 0.0),
+             self._instance_id),
         )])
         return True
 
@@ -268,7 +321,7 @@ class PostgresStore:
                 "INSERT INTO route_revisions (revision_id, closure_id,"
                 " van_id, eta_delta_min, path)"
                 " VALUES (%s, %s, %s, %s, %s)"
-                " ON CONFLICT (closure_id) DO NOTHING",
+                " ON CONFLICT DO NOTHING",
                 (revision["revision_id"], revision["closure_id"],
                  revision["van_id"], revision["eta_delta_min"],
                  list(revision["path"])),

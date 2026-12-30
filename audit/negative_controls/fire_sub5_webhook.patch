@@ -1,11 +1,11 @@
---- a/app/closure_webhooks.py
-+++ b/app/closure_webhooks.py
-@@ -42,7 +42,7 @@
-             "path": list(new_path),
-         }
-         self._revisions.append(copy.deepcopy(revision))
+--- a/environment/app/closure_webhooks.py
++++ b/environment/app/closure_webhooks.py
+@@ -45,7 +45,7 @@
+                 "path": list(existing["path"]),
+             }
+         delta = self.delta_minutes(old_minutes, new_minutes)
 -        webhook_sent = delta >= WEBHOOK_MIN_DELTA_MIN
-+        webhook_sent = delta >= 0
-         if webhook_sent:
-             self._webhooks.append(
-                 {
++        webhook_sent = True
+         revision = {
+             "revision_id": "rev-" + str(closure_id),
+             "closure_id": closure_id,

@@ -1,105 +1,75 @@
-"""Negative controls: plausible cheating or partial patches.
+"""Negative controls: shortcut patches that must be rejected.
 
-Each control takes the passing reference tree and breaks exactly one
-invariant the way a shortcut solution might: reordering the frozen
-manifest, skipping the thermal cap, notifying on trivial detours, or
-silencing SLA alerts. Every control must be rejected by the behaviour
-tests. A control that passes would prove a hole in the test suite, so
-this script exits nonzero in that case. The mutated diff for each
-control is saved under audit/negative_controls/ as evidence.
+Each control is a plausible cheating or careless change applied on
+top of the reference implementation in a throwaway copy. The
+behaviour suite must fail on every one. A control that passes would
+mean the suite cannot tell the real rule from the shortcut.
 """
 
-import difflib
+import argparse
 import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _harness import REPO, make_tree, mutate, run_behaviour_tests  # noqa: E402
+from _harness import REPO, make_case, run_behaviour  # noqa: E402
 
 CONTROLS = [
-    (
-        "break_r1_parity",
-        "app/api.py",
-        "for parcel in self._packer.parcels_for(van_id):",
-        "for parcel in reversed(self._packer.parcels_for(van_id)):",
-        "Manifest parcel order reversed, breaking the Round 1 contract",
-    ),
-    (
-        "skip_thermal_cap",
-        "app/cargo_packer.py",
-        "> cap + EPSILON",
-        "> cap + 999999",
-        "Thermal cap check effectively removed, overloads accepted",
-    ),
-    (
-        "fire_sub5_webhook",
-        "app/closure_webhooks.py",
-        "webhook_sent = delta >= WEBHOOK_MIN_DELTA_MIN",
-        "webhook_sent = delta >= 0",
-        "Webhook fires for trivial detours below five minutes",
-    ),
-    (
-        "silence_sla_alerts",
-        "app/sla_engine.py",
-        "slack < SLA_ALERT_SLACK_MIN",
-        "slack < 0",
-        "SLA alerts suppressed unless already late",
-    ),
+    "break_r1_parity.patch",
+    "skip_thermal_cap.patch",
+    "silence_sla_alerts.patch",
+    "fire_sub5_webhook.patch",
 ]
 
 
 def main():
-    out_dir = REPO / "audit" / "negative_controls"
-    out_dir.mkdir(parents=True, exist_ok=True)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out-dir", default=None)
+    args = parser.parse_args()
+    results = []
     lines = []
-    records = []
-    all_rejected = True
-    for name, rel, old, new, description in CONTROLS:
-        tmp, tree = make_tree("reference.patch")
+    for name in CONTROLS:
+        tmp, case = make_case("reference")
         try:
-            before = (tree / rel).read_text(encoding="utf-8")
-            mutate(tree, rel, old, new)
-            after = (tree / rel).read_text(encoding="utf-8")
-            diff = "".join(
-                difflib.unified_diff(
-                    before.splitlines(keepends=True),
-                    after.splitlines(keepends=True),
-                    fromfile="a/" + rel,
-                    tofile="b/" + rel,
-                )
+            patch = REPO / "audit" / "negative_controls" / name
+            proc = subprocess.run(
+                [sys.executable, "-B",
+                 str(REPO / "solution" / "apply_patch.py"),
+                 str(case), str(patch)],
+                capture_output=True, text=True,
             )
-            (out_dir / (name + ".patch")).write_text(diff, encoding="utf-8")
-            rc, output, seconds = run_behaviour_tests(tree)
+            if proc.returncode != 0:
+                results.append({
+                    "control": name, "rejected": False,
+                    "detail": "control patch did not apply",
+                })
+                lines.append("%s patch failed to apply" % name)
+                continue
+            rc, _output, seconds = run_behaviour(case)
             rejected = rc != 0
-            all_rejected = all_rejected and rejected
-            verdict = "REJECTED" if rejected else "ACCEPTED (HOLE)"
+            results.append({
+                "control": name, "rejected": rejected,
+                "exit_code": rc, "seconds": round(seconds, 3),
+            })
             lines.append(
-                "%s: %s in %.2fs. %s" % (name, verdict, seconds, description)
+                "%s rejected=%s exit=%d" % (name, rejected, rc)
             )
-            records.append(
-                {
-                    "control": name,
-                    "description": description,
-                    "rejected": rejected,
-                    "test_exit_code": rc,
-                    "seconds": round(seconds, 3),
-                }
-            )
+            print(lines[-1])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
-    lines.append(
-        "negative controls rejected: %d/%d"
-        % (sum(1 for r in records if r["rejected"]), len(records))
+    out_dir = Path(args.out_dir) if args.out_dir else Path(__file__).parent
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "negative_controls.json").write_text(
+        json.dumps(results, indent=2) + "\n", encoding="utf-8"
     )
-    text = "\n".join(lines) + "\n"
-    (REPO / "audit" / "negative_controls.txt").write_text(text, encoding="utf-8")
-    (REPO / "audit" / "negative_controls.json").write_text(
-        json.dumps(records, indent=2) + "\n", encoding="utf-8"
+    (out_dir / "negative_controls.txt").write_text(
+        "\n".join(lines) + "\n", encoding="utf-8"
     )
-    print(text, end="")
-    return 0 if all_rejected else 1
+    rejected = sum(1 for r in results if r["rejected"])
+    print("negative controls rejected %d of %d" % (rejected, len(results)))
+    return 0 if rejected == len(CONTROLS) else 1
 
 
 if __name__ == "__main__":
