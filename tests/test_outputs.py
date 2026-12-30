@@ -275,6 +275,17 @@ class TestRound3ThermalCaps(unittest.TestCase):
         self.assertEqual(body["parcel_count"], 1)
         self.assertEqual(body["total_weight_kg"], 4.0)
 
+    def test_same_parcel_on_different_van_conflicts(self):
+        svc = CourierService(dataset([]))
+        new = parcel("c-9", 1, "alpha", temp="chilled", weight=1.0)
+        first, _b = svc.assign_parcel("van-1", dict(new))
+        second, body = svc.assign_parcel("van-2", dict(new))
+        self.assertEqual(first, 201)
+        self.assertEqual(second, 409)
+        self.assertEqual(body["error"], "parcel_conflict")
+        _s, manifest = svc.manifest("van-2")
+        self.assertEqual(manifest["parcel_count"], 0)
+
     def test_assign_unknown_van_is_404(self):
         svc = CourierService(dataset([]))
         status, _body = svc.assign_parcel("van-99", parcel("x", 1, "alpha"))
@@ -344,6 +355,27 @@ class TestRound4Closures(unittest.TestCase):
         _s, again = svc.revisions("van-1")
         self.assertEqual(again["revisions"][0]["path"], ["depot", "xray", "dest"])
         self.assertEqual(again["revisions"][0]["eta_delta_min"], 12.0)
+
+    def test_no_route_records_nothing(self):
+        edges = [{"a": "depot", "b": "dest", "minutes": 10.0}]
+        svc = CourierService(dataset([parcel("p-1", 1, "dest")], edges=edges))
+        status, body = svc.post_closure(
+            "closure-none", "van-1", "depot", "dest", "dest"
+        )
+        self.assertEqual(status, 422)
+        self.assertEqual(body["error"], "no_route")
+        _s, revs = svc.revisions("van-1")
+        self.assertEqual(revs["revisions"], [])
+        _s, hooks = svc.webhooks()
+        self.assertEqual(hooks["webhooks"], [])
+
+    def test_closure_unknown_van_is_404(self):
+        svc = CourierService(closure_dataset(22.0))
+        status, body = svc.post_closure(
+            "closure-x", "van-99", "depot", "dest", "dest"
+        )
+        self.assertEqual(status, 404)
+        self.assertEqual(body["error"], "unknown_van")
 
     def test_manifest_parity_survives_rounds_two_to_four(self):
         svc = CourierService(closure_dataset(22.0))
