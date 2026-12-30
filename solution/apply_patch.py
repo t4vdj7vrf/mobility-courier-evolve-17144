@@ -137,6 +137,12 @@ def main(argv):
         except (ValueError, FileNotFoundError):
             print("patch does not apply: %s" % exc, file=sys.stderr)
             return 1
+        if reverse:
+            # The patch is not present in this tree, so there is
+            # nothing to reverse. Report failure so callers probing
+            # which solution a tree carries can tell the states apart.
+            print("patch not applied, nothing to reverse", file=sys.stderr)
+            return 1
         print("already applied, no-op")
         return 0
     for target, text in planned.items():

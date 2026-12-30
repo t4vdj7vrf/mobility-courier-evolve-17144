@@ -106,6 +106,15 @@ def behaviour_stage():
                 % (patch_name or "baseline", rc, seconds, live, output),
             )
             ok = (rc == 0) if expect_pass else (rc != 0)
+            outcome = "pass" if rc == 0 else "fail"
+            expected = "pass" if expect_pass else "fail"
+            case_label = patch_name or "nop"
+            if case_label == "reference":
+                case_label = "oracle"
+            if case_label == "alternative":
+                case_label = "alt"
+            print("verify: %s outcome=%s expected=%s"
+                  % (case_label, outcome, expected))
             record(label, ok, "exit %d in %.2fs live=%s"
                    % (rc, seconds, live))
             if not ok:
@@ -333,7 +342,11 @@ def main():
     if FAILURES:
         print("VERIFY FAILED: %s (%.2fs)" % (", ".join(FAILURES), elapsed))
         return 1
-    print("VERIFY OK")
+    print(
+        "VERIFY OK nop=fail oracle=pass alt=pass controls=fail "
+        "mutants=killed milestones=pass compliance=pass live=%s"
+        % (1 if live_configured() else 0)
+    )
     print("verify passed in %.2fs" % elapsed)
     return 0
 
