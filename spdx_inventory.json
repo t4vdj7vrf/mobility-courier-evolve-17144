@@ -1,0 +1,60 @@
+{
+  "version": "3.0.0",
+  "copyleft_components": [],
+  "components": [
+    {
+      "name": "python",
+      "version": "3.12.7",
+      "spdx": "PSF-2.0",
+      "role": "runtime"
+    },
+    {
+      "name": "postgres",
+      "version": "16.4-alpine",
+      "spdx": "PostgreSQL",
+      "role": "database container"
+    },
+    {
+      "name": "redis-server",
+      "version": "7.2-alpine",
+      "spdx": "BSD-3-Clause",
+      "role": "cache container"
+    },
+    {
+      "name": "pg8000",
+      "version": "1.31.2",
+      "spdx": "BSD-3-Clause",
+      "role": "direct dependency, Postgres driver"
+    },
+    {
+      "name": "redis",
+      "version": "5.2.1",
+      "spdx": "MIT",
+      "role": "direct dependency, Redis client"
+    },
+    {
+      "name": "scramp",
+      "version": "1.5.0",
+      "spdx": "BSD-3-Clause",
+      "role": "transitive dependency of pg8000"
+    },
+    {
+      "name": "asn1crypto",
+      "version": "1.5.1",
+      "spdx": "MIT",
+      "role": "transitive dependency of scramp"
+    },
+    {
+      "name": "python-dateutil",
+      "version": "2.9.0.post0",
+      "spdx": "Apache-2.0 AND BSD-3-Clause",
+      "role": "transitive dependency of pg8000"
+    },
+    {
+      "name": "six",
+      "version": "1.17.0",
+      "spdx": "MIT",
+      "role": "transitive dependency of python-dateutil"
+    }
+  ]
+}

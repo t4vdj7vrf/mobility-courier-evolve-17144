@@ -1,5 +1,6 @@
 id: mobility-courier-evolve-17144
 title: Cold-chain courier dispatch, four rounds of requirement evolution
+version: 3.0.0
 category: B4 multi-round maintenance
 domain: maps and mobility
 difficulty: hard
@@ -20,25 +21,39 @@ rounds:
     change: Immutable route revisions, webhook only at 5 minutes or more
 environment:
   app: environment/app
-  database_schema: environment/db/schema.sql
-  seed_script: environment/seed_courier.py
+  database_schema: db/init/001_schema.sql
+  fixtures: fixtures/sample_dataset.json
+  seed_manifest: data/seed_manifest.json
   containers: docker-compose.yml
+  services:
+    db: postgres:16.4-alpine
+    cache: redis:7.2-alpine
+    api: python3 -m app.http_service on port 8080
+    solve: starting source package only
+    verify: full suite with live integration
+dependencies:
+  lockfile: requirements.lock
+  direct:
+    - pg8000==1.31.2
+    - redis==5.2.1
 solution:
   solve_script: solution/solve.sh
   reference_patch: solution/reference.patch
   alternative_patch: solution/alt_impl.patch
 tests:
   behaviour: tests/test_outputs.py
+  modules: tests/test_modules.py
   anti_cheat: tests/test_anti_cheat.py
+  live_integration: tests/test_live_integration.py
   runner: python3 -m unittest discover -s tests
 verification:
   command: bash audit/verify_all.sh
-  docker_required_locally: false
+  compose_command: docker compose --profile verify run --rm verify
 resources:
   cpus: 2
-  memory_gb: 1.5
-  network: none
+  memory_gb: 4
+  network: internal bridge only
 timeouts:
   solve_seconds: 3600
-  verify_seconds: 600
+  verify_seconds: 900
 license: MIT
