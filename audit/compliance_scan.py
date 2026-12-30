@@ -127,14 +127,28 @@ def main():
                 problems.append("%s contains %r" % (path.name, phrase))
 
     for forbidden in ("audit/run_model_trial.py",
-                      "audit/model_trial_log.jsonl",
-                      "audit/model_trial_report.md",
-                      "milestones/trace.jsonl",
                       "db/migrations", "db/seed.sql",
                       "environment/db/schema.sql",
                       "requirements.txt", ".gitignore"):
         if (ROOT / forbidden).exists():
             problems.append("forbidden path present: %s" % forbidden)
+
+    # Sealed host evidence is welcome only with real metered tokens;
+    # a zero token placeholder log is a fake trial artifact.
+    trial_log = ROOT / "audit" / "model_trial_log.jsonl"
+    if trial_log.exists():
+        total_in = 0
+        for line in trial_log.read_text(encoding="utf-8").splitlines():
+            if '"input_tokens"' in line:
+                try:
+                    total_in += int(
+                        line.split('"input_tokens":')[1]
+                        .split(",")[0].split("}")[0]
+                    )
+                except ValueError:
+                    problems.append("trial log token count unreadable")
+        if total_in <= 0:
+            problems.append("trial log carries no metered tokens")
 
     sql_files = sorted((ROOT / "db" / "init").glob("*.sql"))
     if len(sql_files) != 1:

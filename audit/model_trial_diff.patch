@@ -1,0 +1,28 @@
+diff --git a/environment/app/sla_engine.py b/environment/app/sla_engine.py
+index 271bb9a..2a10963 100644
+--- a/environment/app/sla_engine.py
++++ b/environment/app/sla_engine.py
+@@ -50,12 +50,21 @@ def build_alert(parcel, eta_min):
+ 
+ def plan_route(parcels, start_node, travel, now_min):
+     """Return order, per parcel ETAs, and alerts for one van."""
+-    ordered = sequence_order(parcels)
++    manifest = sequence_order(parcels)
++    urgent = [p for p in manifest if p["priority"] == URGENT_PRIORITY]
++    economy = [p for p in manifest if p["priority"] != URGENT_PRIORITY]
++    urgent.sort(key=lambda p: float(p["deadline_min"]))
++    ordered = urgent + economy
+     etas = compute_etas(ordered, start_node, travel, now_min)
++    alerts = []
++    for parcel in urgent:
++        eta_min = etas[parcel["parcel_id"]]
++        if slack_for(parcel, eta_min) < SLA_ALERT_SLACK_MIN:
++            alerts.append(build_alert(parcel, eta_min))
+     return {
+         "order": [p["parcel_id"] for p in ordered],
+         "etas": etas,
+-        "alerts": [],
++        "alerts": alerts,
+     }
+ 
+ 
