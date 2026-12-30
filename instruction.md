@@ -160,4 +160,6 @@ milestone checkpoints replay, and that licensing and integrity
 scans are clean. In the compose topology,
 `docker compose --profile verify run --rm verify` runs the same
 command against the live Postgres, Redis, and HTTP services,
-including the live integration suite.
+including the live integration suite, with `--exit-by-state`: the
+service exit code mirrors the tree it runs against, nonzero for the
+unsolved baseline and zero once a solution is applied.

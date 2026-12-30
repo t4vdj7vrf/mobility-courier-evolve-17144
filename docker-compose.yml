@@ -112,7 +112,7 @@ services:
     volumes:
       - ./:/repo:ro
     working_dir: /repo
-    command: ["bash", "audit/verify_all.sh"]
+    command: ["bash", "audit/verify_all.sh", "--exit-by-state"]
     networks:
       - courier-net
     mem_limit: 4g

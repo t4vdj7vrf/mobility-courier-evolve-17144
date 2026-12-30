@@ -10,4 +10,4 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 cd "$ROOT"
-python3 -B audit/verify_all.py --out-dir "$WORK"
+python3 -B audit/verify_all.py --out-dir "$WORK" "$@"

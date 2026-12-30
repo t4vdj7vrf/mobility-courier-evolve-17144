@@ -3,7 +3,7 @@
   "name": "Closure detours and webhooks",
   "stage": "m4",
   "frozen_sha256": {
-    "instruction.md": "35ad1ffb5d8ee8ade71792adb26146acb5bb2ca74b04c52de20ad8928d5f77c3",
+    "instruction.md": "7e84825338afdfb32b0ff894986b88d66024e27161cd323fbb4669c21c120f13",
     "db/init/001_schema.sql": "5e47d061a06528bf038c5f7e7bbd713c64c0eaa249340b30e346677f19ea21ab",
     "data/seed_manifest.json": "3efb91130c8e863565e59348d7fb043497b6c323228b70ec96844f05a803e361",
     "environment/app/seed_data.py": "acc1738c4504c3a832ef6938a6fe41fae1481741692df9d40a546e5f281ef3fa",

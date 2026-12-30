@@ -119,11 +119,13 @@ def plan(root, patch_text, reverse=False):
 
 
 def main(argv):
-    args = [a for a in argv[1:] if a != "--reverse"]
-    reverse = "--reverse" in argv[1:]
+    flags = ("--reverse", "--check-reverse")
+    args = [a for a in argv[1:] if a not in flags]
+    reverse = "--reverse" in argv[1:] or "--check-reverse" in argv[1:]
+    check_only = "--check-reverse" in argv[1:]
     if len(args) != 2:
-        print("usage: apply_patch.py [--reverse] ROOT PATCH",
-              file=sys.stderr)
+        print("usage: apply_patch.py [--reverse] [--check-reverse] "
+              "ROOT PATCH", file=sys.stderr)
         return 2
     if args[0].endswith(".patch") and not args[1].endswith(".patch"):
         args = [args[1], args[0]]
@@ -144,6 +146,9 @@ def main(argv):
             print("patch not applied, nothing to reverse", file=sys.stderr)
             return 1
         print("already applied, no-op")
+        return 0
+    if check_only:
+        print("patch is applied in this tree")
         return 0
     for target, text in planned.items():
         target.write_text(text, encoding="utf-8")

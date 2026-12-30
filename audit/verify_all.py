@@ -303,10 +303,29 @@ def evidence_stage():
         )
 
 
+def workspace_state():
+    """Which solution, if any, the delivered tree itself carries."""
+    for label, patch in (("oracle", "solution/reference.patch"),
+                         ("alt", "solution/alt_impl.patch")):
+        probe = subprocess.run(
+            [sys.executable, "-B", "solution/apply_patch.py",
+             "--check-reverse", str(REPO), patch],
+            cwd=str(REPO), capture_output=True, text=True,
+        )
+        if probe.returncode == 0:
+            return label
+    return "nop"
+
+
 def main():
     global OUT_DIR
     parser = argparse.ArgumentParser()
     parser.add_argument("--out-dir", default=None)
+    parser.add_argument(
+        "--exit-by-state", action="store_true",
+        help="exit nonzero when the tree itself is the unsolved "
+             "baseline, as the compose verify service requires",
+    )
     args = parser.parse_args()
     if args.out_dir:
         OUT_DIR = Path(args.out_dir)
@@ -348,6 +367,14 @@ def main():
         % (1 if live_configured() else 0)
     )
     print("verify passed in %.2fs" % elapsed)
+    if args.exit_by_state:
+        state = workspace_state()
+        print("verify: workspace state=%s" % state)
+        if state == "nop":
+            # The audit above proves the baseline fails and both
+            # solutions pass, but a verify service run against the
+            # unsolved tree must itself report failure.
+            return 1
     return 0
 
 
