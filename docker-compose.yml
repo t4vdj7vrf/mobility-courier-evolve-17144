@@ -1,52 +1,125 @@
-# Two container topology: the solve service and Postgres 16.
-# The solve service mounts nothing from the host. In particular the
-# tests, solution, milestones checkpoints, and audit directories are
-# absent from its filesystem, which is the anti-cheat boundary. The
-# optional verify profile is the only service that can see tests, and
-# it mounts them read only.
+# Live multi component environment on one internal bridge network.
+# Postgres holds vans, parcels, edges, alerts, closures, revisions,
+# and webhooks, initialised from db/init on first start. Redis caches
+# manifest and plan summaries. The api service runs the real HTTP
+# service from the application package and probes both stores on
+# /health. The solve service mounts only the starting source package.
+# The verify profile mounts the whole package read only and runs the
+# full suite, including live integration against the real database,
+# cache, and HTTP listener. No service publishes a host port. The
+# database holds synthetic data only and uses trust authentication
+# inside the internal network, so no credential is stored here.
 services:
-  solve:
-    build: .
+  db:
+    image: postgres:16.4-alpine
     environment:
-      PYTHONPATH: /workspace/environment
-      DATABASE_URL: postgresql://courier@db:5432/courier
+      POSTGRES_DB: courier
+      POSTGRES_USER: courier
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U courier -d courier"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks:
+      - courier-net
+    mem_limit: 1g
+    cpus: 1.0
+  cache:
+    image: redis:7.2-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks:
+      - courier-net
+    mem_limit: 512m
+    cpus: 0.5
+  api:
+    build: .
     depends_on:
       db:
         condition: service_healthy
+      cache:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: courier
+      PGUSER: courier
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      API_HOST: 0.0.0.0
+      API_PORT: "8080"
+      REQUIRE_LIVE_INFRA: "1"
+    command: ["python3", "-m", "app.http_service"]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    networks:
+      - courier-net
+    mem_limit: 1g
+    cpus: 1.0
+  solve:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: courier
+      PGUSER: courier
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+    volumes:
+      - ./environment/app:/workspace/environment/app:ro
+    command: ["python3", "environment/seed_courier.py"]
     networks:
       - courier-net
     read_only: true
     tmpfs:
       - /tmp
-    mem_limit: 1g
-    cpus: 1.5
-  db:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: courier
-      POSTGRES_DB: courier
-      POSTGRES_HOST_AUTH_METHOD: trust
-    volumes:
-      - ./environment/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U courier -d courier"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-    networks:
-      - courier-net
-    mem_limit: 512m
-    cpus: 0.5
+    mem_limit: 4g
+    cpus: 2.0
   verify:
     build: .
     profiles: ["verify"]
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: courier
+      PGUSER: courier
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      API_BASE_URL: http://api:8080
+      REQUIRE_LIVE_INFRA: "1"
     volumes:
-      - ./tests:/workspace/tests:ro
-      - ./audit:/workspace/audit:ro
-    working_dir: /workspace
-    command: ["python3", "-m", "unittest", "discover", "-s", "tests"]
+      - ./:/repo:ro
+    working_dir: /repo
+    command: ["bash", "audit/verify_all.sh"]
     networks:
       - courier-net
+    mem_limit: 4g
+    cpus: 2.0
 networks:
   courier-net:
+    driver: bridge
     internal: true
+volumes:
+  pgdata:

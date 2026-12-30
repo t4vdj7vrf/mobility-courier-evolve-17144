@@ -1,17 +1,20 @@
-FROM python:3.12-slim
+FROM python:3.12.7-slim-bookworm
 
-# Failure isolation: the solve image contains the application and its
-# pinned permissive dependencies only. Tests, solution patches,
-# checkpoints, and audit material are never copied into this image, so
-# a solver process cannot read the grader even with full shell access.
+# Failure isolation: the image holds only the starting application,
+# the database init scripts, the fixtures, the instruction, and the
+# pinned driver lockfile. Grading material and reference patches are
+# never copied in, so a solver cannot read the grader from inside the
+# container filesystem. The pinned pg8000 and redis drivers install
+# from requirements.lock at build time.
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/workspace/environment
 WORKDIR /workspace
-COPY requirements.txt /workspace/requirements.txt
-RUN pip install --no-cache-dir -r /workspace/requirements.txt
+COPY requirements.lock /workspace/requirements.lock
+RUN pip install --no-cache-dir -r requirements.lock
 COPY environment /workspace/environment
+COPY db/init /workspace/db/init
+COPY fixtures /workspace/fixtures
+COPY instruction.md /workspace/instruction.md
 RUN useradd --create-home courier && chown -R courier:courier /workspace
 USER courier
-ENV PYTHONPATH=/workspace/environment
-EXPOSE 8000
-HEALTHCHECK --interval=10s --timeout=3s --retries=5 \
-  CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"
-CMD ["uvicorn", "app.api:fastapi_app", "--host", "0.0.0.0", "--port", "8000"]
+EXPOSE 8080
+CMD ["python3", "-m", "app.http_service"]

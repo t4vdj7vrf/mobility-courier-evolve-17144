@@ -1,22 +1,33 @@
-"""Round 1 closure handling: report the ETA delta, nothing more.
+"""Road closure handling, route revisions, and webhook gating.
 
-This baseline predates the Round 4 road closure change request. It
-computes how much slower the detour is but records no route revision
-and sends no webhook, so downstream systems never learn about a
-closure. The Round 4 work adds immutable revisions, idempotent replay,
-and threshold gated webhooks.
+A closure report carries the detour path and the ETA delta against
+the unblocked route. The engine owns the revision store and the
+webhook outbox, so revision history and notification history stay
+consistent with each other: a webhook always names the revision that
+caused it, and a revision is readable per van after the fact.
+
+Delta arithmetic is rounded once, here, so the response body, the
+stored revision, the webhook entry, and the database row all carry
+the identical number.
 """
+
+from app.revision_store import RevisionStore, revision_id_for
+from app.serialization import round_minutes
+from app.webhook_outbox import WebhookOutbox, webhook_entry
 
 WEBHOOK_MIN_DELTA_MIN = 5.0
 
 
 class ClosureEngine:
-    def __init__(self):
-        self._revisions = []
-        self._webhooks = []
+    def __init__(self, revision_store=None, webhook_outbox=None):
+        self._revisions = revision_store or RevisionStore()
+        self._webhooks = webhook_outbox or WebhookOutbox()
+
+    def delta_minutes(self, old_minutes, new_minutes):
+        return round_minutes(float(new_minutes) - float(old_minutes))
 
     def handle(self, closure_id, van_id, old_minutes, new_minutes, new_path):
-        delta = round(float(new_minutes) - float(old_minutes), 3)
+        delta = self.delta_minutes(old_minutes, new_minutes)
         return {
             "closure_id": closure_id,
             "van_id": van_id,
@@ -27,7 +38,26 @@ class ClosureEngine:
         }
 
     def revisions_for(self, van_id):
-        return [dict(r) for r in self._revisions if r["van_id"] == van_id]
+        return self._revisions.for_van(van_id)
 
     def webhook_log(self):
-        return [dict(w) for w in self._webhooks]
+        return self._webhooks.log()
+
+    def revision_count(self):
+        return self._revisions.count()
+
+    def webhook_count(self):
+        return self._webhooks.count()
+
+    def summary(self):
+        return {
+            "revisions": self.revision_count(),
+            "webhooks": self.webhook_count(),
+            "webhook_threshold_min": WEBHOOK_MIN_DELTA_MIN,
+            "next_revision_id": revision_id_for(
+                self._revisions.next_sequence()
+            ),
+            "entry_shape": sorted(
+                webhook_entry("c", "v", "r", 0.0, []).keys()
+            ),
+        }

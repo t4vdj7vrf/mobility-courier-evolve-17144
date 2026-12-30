@@ -1,0 +1,10 @@
+{
+  "edges": 171,
+  "nodes": 120,
+  "parcels": 900,
+  "seed": 417144,
+  "sha256": "389291560656cc8a1f90647d07a63c596edf99dc82b174dde975a1ec9bc1baa6",
+  "synthetic": true,
+  "urgent_medical": 59,
+  "vans": 16
+}

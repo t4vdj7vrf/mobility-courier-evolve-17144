@@ -1,11 +1,11 @@
--- Postgres 16 schema mirroring the in-memory domain model.
--- Design intent: the database enforces the same invariants as the
--- application, so a buggy writer cannot corrupt state that the API
--- would have rejected. Capacity is guarded by check constraints plus
--- a trigger that locks the van row, giving the same atomic
--- check-and-insert semantics as the application lock. Route revisions
--- are append only: update and delete are revoked by trigger, so
+-- PostgreSQL 16.4 schema for the cold-chain courier dispatch task.
+-- The database enforces the same invariants as the application, so a
+-- buggy writer cannot corrupt state that the API would have
+-- rejected. Capacity is guarded by check constraints plus a trigger
+-- that locks the van row, giving atomic check and insert semantics.
+-- Route revisions are append only: update and delete raise, so
 -- rollback means reading an earlier revision, never editing history.
+-- Synthetic data only. No real customer rows exist in this task.
 
 CREATE TABLE IF NOT EXISTS vans (
     van_id TEXT PRIMARY KEY,
@@ -18,13 +18,17 @@ CREATE TABLE IF NOT EXISTS parcels (
     parcel_id TEXT PRIMARY KEY,
     van_id TEXT NOT NULL REFERENCES vans (van_id),
     seq INTEGER NOT NULL,
-    temp_class TEXT NOT NULL CHECK (temp_class IN ('ambient', 'chilled', 'frozen')),
+    temp_class TEXT NOT NULL
+        CHECK (temp_class IN ('ambient', 'chilled', 'frozen')),
     weight_kg NUMERIC(8, 2) NOT NULL CHECK (weight_kg > 0),
-    priority TEXT NOT NULL CHECK (priority IN ('economy', 'urgent_medical')),
+    priority TEXT NOT NULL
+        CHECK (priority IN ('economy', 'urgent_medical')),
     node TEXT NOT NULL,
-    deadline_min NUMERIC(10, 2) NOT NULL,
-    UNIQUE (van_id, seq)
+    deadline_min NUMERIC(10, 2) NOT NULL DEFAULT 0
 );
+
+CREATE INDEX IF NOT EXISTS parcels_van_seq_idx
+    ON parcels (van_id, seq);
 
 CREATE TABLE IF NOT EXISTS road_edges (
     node_a TEXT NOT NULL,
@@ -35,7 +39,7 @@ CREATE TABLE IF NOT EXISTS road_edges (
 );
 
 CREATE TABLE IF NOT EXISTS sla_alerts (
-    parcel_id TEXT NOT NULL REFERENCES parcels (parcel_id),
+    parcel_id TEXT NOT NULL,
     eta_min NUMERIC(10, 3) NOT NULL,
     deadline_min NUMERIC(10, 2) NOT NULL,
     slack_min NUMERIC(10, 3) NOT NULL CHECK (slack_min < 10),
@@ -47,6 +51,7 @@ CREATE TABLE IF NOT EXISTS closures (
     van_id TEXT NOT NULL REFERENCES vans (van_id),
     edge_a TEXT NOT NULL,
     edge_b TEXT NOT NULL,
+    dest_node TEXT NOT NULL,
     eta_delta_min NUMERIC(10, 3) NOT NULL,
     webhook_sent BOOLEAN NOT NULL
         CHECK (webhook_sent = (eta_delta_min >= 5))
@@ -58,6 +63,14 @@ CREATE TABLE IF NOT EXISTS route_revisions (
     van_id TEXT NOT NULL REFERENCES vans (van_id),
     eta_delta_min NUMERIC(10, 3) NOT NULL,
     path TEXT[] NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS webhooks (
+    closure_id TEXT PRIMARY KEY REFERENCES closures (closure_id),
+    van_id TEXT NOT NULL REFERENCES vans (van_id),
+    revision_id TEXT NOT NULL,
+    eta_delta_min NUMERIC(10, 3) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
