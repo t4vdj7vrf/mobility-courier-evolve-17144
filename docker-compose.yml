@@ -2,11 +2,16 @@
 # Postgres holds vans, parcels, edges, alerts, closures, revisions,
 # and webhooks, initialised from db/init on first start. Redis caches
 # manifest and plan summaries. The api service runs the real HTTP
-# service from the application package and probes both stores on
-# /health. The solve service mounts only the starting source package.
-# The verify profile mounts the whole package read only and runs the
-# full suite, including live integration against the real database,
-# cache, and HTTP listener. No service publishes a host port. The
+# service from the application package, mounts that package read
+# only so a patch applied to the repository is exactly what it
+# serves, and probes both stores on /health. The solve service
+# mounts only the starting source package. The verify service
+# mounts the whole repository read only and runs the test suite
+# directly against the current mounted code, including live
+# integration against the real database, cache, and HTTP listener.
+# It never applies a patch itself; the offline full matrix self
+# check stays in audit/verify_all.sh. No service publishes a host
+# port. The
 # database holds synthetic data only and uses trust authentication
 # inside the internal network, so no credential is stored here.
 services:
@@ -56,6 +61,8 @@ services:
       API_HOST: 0.0.0.0
       API_PORT: "8080"
       REQUIRE_LIVE_INFRA: "1"
+    volumes:
+      - ./environment/app:/workspace/environment/app:ro
     command: ["python3", "-m", "app.http_service"]
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
@@ -92,7 +99,6 @@ services:
     cpus: 2.0
   verify:
     build: .
-    profiles: ["verify"]
     depends_on:
       db:
         condition: service_healthy
@@ -109,10 +115,12 @@ services:
       REDIS_PORT: "6379"
       API_BASE_URL: http://api:8080
       REQUIRE_LIVE_INFRA: "1"
+      PYTHONPATH: /repo/environment
+      PYTHONDONTWRITEBYTECODE: "1"
     volumes:
       - ./:/repo:ro
     working_dir: /repo
-    command: ["bash", "audit/verify_all.sh", "--exit-by-state"]
+    command: ["python3", "-B", "-m", "unittest", "discover", "-s", "/repo/tests", "-v"]
     networks:
       - courier-net
     mem_limit: 4g
