@@ -1,6 +1,6 @@
 # Live Docker Verification Proof (#17144 V3.0.0)
 
-- Static AST Reachability: {'pkg': 'app', 'entries': ['api', 'http_service'], 'total_modules': 20, 'reachable_count': 20, 'orphans': []}
+- Static AST Reachability: {'pkg': 'app', 'entries': ['api', 'http_service', 'seed_data'], 'total_modules': 20, 'reachable_count': 20, 'orphans': []}
 - Exact Duplicate Code/SQL Files: 0
 - Compose Services: ['db', 'cache', 'api', 'solve', 'verify'] (valid=True, drivers_match=True)
 - Patch Divergence (`reference.patch` vs `alt_impl.patch`): SequenceMatcher = 0.078
@@ -10,56 +10,51 @@
 - runner: live_docker_compose
 - verify_rc: 1
 - tail:
-op-db-1 Healthy 
- Container v3live17144nop-cache-1 Healthy 
- Image v3live17144nop-verify Building 
- Image v3live17144nop-verify Built 
- Container v3live17144nop-api-1 Waiting 
- Container v3live17144nop-db-1 Waiting 
- Container v3live17144nop-cache-1 Waiting 
- Container v3live17144nop-api-1 Healthy 
- Container v3live17144nop-db-1 Healthy 
- Container v3live17144nop-cache-1 Healthy 
- Container v3live17144nop-verify-run-10ebf00ec400 Creating 
- Container v3live17144nop-verify-run-10ebf00ec400 Created
+======================================================
+FAIL: test_small_delta_records_revision_without_webhook (test_outputs.TestRound4Closures.test_small_delta_records_revision_without_webhook)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/repo/tests/test_outputs.py", line 331, in test_small_delta_records_revision_without_webhook
+    self.assertEqual(len(revs["revisions"]), 1)
+AssertionError: 0 != 1
+
+----------------------------------------------------------------------
+Ran 44 tests in 15.745s
+
+FAILED (failures=17, errors=1)
 
 ## Oracle Reference Solution
 - runner: live_docker_compose
 - verify_rc: 0
 - live_pg_proof:
 7
-1159
+1146
 - live_redis_proof:
-11
-total_commands_processed:624
-keyspace_hits:11
+8
+total_commands_processed:205
+keyspace_hits:4
 keyspace_misses:0
 - tail:
-live17144oracle-db-1 Healthy 
- Image v3live17144oracle-verify Building 
- Image v3live17144oracle-verify Built 
- Container v3live17144oracle-db-1 Waiting 
- Container v3live17144oracle-cache-1 Waiting 
- Container v3live17144oracle-api-1 Waiting 
- Container v3live17144oracle-api-1 Healthy 
- Container v3live17144oracle-cache-1 Healthy 
- Container v3live17144oracle-db-1 Healthy 
- Container v3live17144oracle-verify-run-ab1f68666674 Creating 
- Container v3live17144oracle-verify-run-ab1f68666674 Created
+manifest_parity_survives_rounds_two_to_four (test_outputs.TestRound4Closures.test_manifest_parity_survives_rounds_two_to_four) ... ok
+test_no_route_records_nothing (test_outputs.TestRound4Closures.test_no_route_records_nothing) ... ok
+test_revisions_are_immutable_from_outside (test_outputs.TestRound4Closures.test_revisions_are_immutable_from_outside) ... ok
+test_small_delta_records_revision_without_webhook (test_outputs.TestRound4Closures.test_small_delta_records_revision_without_webhook) ... ok
+
+----------------------------------------------------------------------
+Ran 44 tests in 14.277s
+
+OK
 
 ## Alternative Independent Solution
 - runner: live_docker_compose
 - verify_rc: 0
 - tail:
-lt-db-1 Healthy 
- Container v3live17144alt-cache-1 Healthy 
- Image v3live17144alt-verify Building 
- Image v3live17144alt-verify Built 
- Container v3live17144alt-db-1 Waiting 
- Container v3live17144alt-cache-1 Waiting 
- Container v3live17144alt-api-1 Waiting 
- Container v3live17144alt-db-1 Healthy 
- Container v3live17144alt-api-1 Healthy 
- Container v3live17144alt-cache-1 Healthy 
- Container v3live17144alt-verify-run-f204256d598f Creating 
- Container v3live17144alt-verify-run-f204256d598f Created
+manifest_parity_survives_rounds_two_to_four (test_outputs.TestRound4Closures.test_manifest_parity_survives_rounds_two_to_four) ... ok
+test_no_route_records_nothing (test_outputs.TestRound4Closures.test_no_route_records_nothing) ... ok
+test_revisions_are_immutable_from_outside (test_outputs.TestRound4Closures.test_revisions_are_immutable_from_outside) ... ok
+test_small_delta_records_revision_without_webhook (test_outputs.TestRound4Closures.test_small_delta_records_revision_without_webhook) ... ok
+
+----------------------------------------------------------------------
+Ran 44 tests in 11.583s
+
+OK
